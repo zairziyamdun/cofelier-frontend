@@ -51,6 +51,10 @@ export function Footer() {
             {site.phone}
           </a>
         </address>
+
+        <p className="border-t border-cream/15 pt-6 text-sm text-cream/70 md:col-span-3">
+          {site.disclaimer}
+        </p>
       </div>
     </footer>
   );

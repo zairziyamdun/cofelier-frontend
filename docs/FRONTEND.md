@@ -343,13 +343,13 @@ src/entities/menu-item/
 
 | Что | Где |
 | --- | --- |
-| Название, слоган, адрес, телефон, почта, Instagram, часы, координаты карты | `src/shared/config/site.ts` (`site`) |
+| Название, слоган, пометка «учебный проект», адрес, телефон, почта, Instagram, часы, координаты карты | `src/shared/config/site.ts` (`site`) |
 | Пункты меню шапки и подвала | `src/shared/config/site.ts` (`navigation`) |
 | Тексты главной | `src/views/home/config/content.ts` |
 | Тексты «О нас» | `src/views/about/config/content.ts` |
 | Меню и цены | бэкенд, `prisma/seed.ts` |
 
-Сейчас там заглушки: правка контента — только в этих файлах.
+Данные вымышленные, проект учебный: правка контента — только в этих файлах.
 
 - **Карта** — виджет Яндекс.Карт в `<iframe>` по `site.map` (без API-ключа),
   ссылки — `views/contacts/lib/map-urls.ts`. Порядок координат —
