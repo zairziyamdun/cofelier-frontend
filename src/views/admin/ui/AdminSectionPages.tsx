@@ -10,8 +10,8 @@ export function AdminOrdersPage() {
         <div>
           <h1 className="font-heading text-3xl md:text-4xl">Заказы</h1>
           <p className="mt-2 max-w-2xl text-muted-foreground">
-            Новые предзаказы появляются сами. Клиент видит статус в личном
-            кабинете сразу после нажатия кнопки.
+            Оплаченные предзаказы появляются сами. Гость видит статус на
+            странице заказа и забирает его по коду.
           </p>
         </div>
         <OrderQueue />

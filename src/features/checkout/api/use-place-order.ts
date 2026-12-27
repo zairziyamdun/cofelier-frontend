@@ -1,22 +1,35 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { orderKeys, type Order } from "@/entities/order";
+import {
+  orderKeys,
+  type PaymentMethod,
+  rememberPlacedOrder,
+  startPayment,
+} from "@/entities/order";
 import { http, unwrap, type ApiSchemas } from "@/shared/api";
 
-type CreateOrderBody = ApiSchemas["CreateOrderDto"];
+type PlaceOrderInput = {
+  body: ApiSchemas["CreateOrderDto"];
+  method: PaymentMethod;
+};
 
+// Оформить и сразу начать оплату; результат — куда вести гостя.
 export function usePlaceOrder() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (body: CreateOrderBody) =>
-      unwrap(await http.POST("/api/orders", { body })),
-    // Новый заказ сразу наверху «Моих заказов», без лишнего запроса.
-    onSuccess: (order) => {
-      queryClient.setQueryData<Order[]>(orderKeys.my(), (orders) =>
-        orders ? [order, ...orders] : orders,
-      );
-      // «Повторить» теперь про этот заказ.
-      void queryClient.invalidateQueries({ queryKey: orderKeys.repeat() });
+    mutationFn: async ({ body, method }: PlaceOrderInput): Promise<string> => {
+      const order = unwrap(await http.POST("/api/orders", { body }));
+      const token = order.trackingToken ?? "";
+      rememberPlacedOrder(token, body.phone);
+      queryClient.setQueryData(orderKeys.track(token), order);
+      try {
+        return await startPayment(token, method);
+      } catch {
+        // Заказ уже создан: не оформлять второй, а оплатить на его странице.
+        return `/order/${token}`;
+      }
     },
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: orderKeys.my() }),
   });
 }

@@ -3,7 +3,11 @@ import { formatPrice } from "@/shared/lib/format-price";
 import type { Order } from "../model/types";
 
 // Строки заказа «2 × Латте» и итог; цены — на момент заказа (с добавками).
-export function OrderLines({ order }: { order: Order }) {
+export function OrderLines({
+  order,
+}: {
+  order: Pick<Order, "items" | "total">;
+}) {
   return (
     <div className="flex flex-col gap-2">
       <ul className="flex flex-col gap-1">

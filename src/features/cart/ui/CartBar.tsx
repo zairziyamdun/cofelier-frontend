@@ -9,7 +9,7 @@ import { formatPrice } from "@/shared/lib/format-price";
 import { cartCount, cartTotal, useCart } from "../model/cart-store";
 
 // Там, где корзина уже на экране или мешала бы (вход), полоса не нужна.
-const HIDDEN_ON = ["/cart", "/login", "/register"];
+const HIDDEN_ON = ["/cart", "/order", "/pay", "/login", "/register"];
 
 function positions(count: number): string {
   const mod10 = count % 10;

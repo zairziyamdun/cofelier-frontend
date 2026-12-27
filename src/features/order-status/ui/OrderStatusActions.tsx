@@ -13,6 +13,8 @@ import { useChangeOrderStatus } from "../api/use-change-status";
 export function OrderStatusActions({ order }: { order: StaffOrder }) {
   const changeStatus = useChangeOrderStatus();
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [confirmNoCode, setConfirmNoCode] = useState(false);
+  const byCode = order.status === "ready" && order.needsPickupCode;
   const actions = staffActions[order.status];
 
   if (actions.length === 0) return null;
@@ -25,13 +27,16 @@ export function OrderStatusActions({ order }: { order: StaffOrder }) {
             <Button
               key={action.to}
               type="button"
+              variant={byCode ? "outline" : "default"}
               className="min-h-11 flex-1 px-4"
               disabled={changeStatus.isPending}
               onClick={() =>
-                changeStatus.mutate({ id: order.id, status: action.to })
+                byCode
+                  ? setConfirmNoCode(true)
+                  : changeStatus.mutate({ id: order.id, status: action.to })
               }
             >
-              {action.label}
+              {byCode ? "Выдать без кода" : action.label}
             </Button>
           ) : (
             <Button
@@ -47,7 +52,41 @@ export function OrderStatusActions({ order }: { order: StaffOrder }) {
           ),
         )}
       </div>
-      {!confirmCancel && <FormError error={changeStatus.error} />}
+      {!confirmCancel && !confirmNoCode && (
+        <FormError error={changeStatus.error} />
+      )}
+
+      <Dialog
+        open={confirmNoCode}
+        onClose={() => setConfirmNoCode(false)}
+        title={`Выдать заказ № ${order.id} без кода?`}
+      >
+        <p className="text-muted-foreground">
+          Код есть только у того, кто платил. Сверьте телефон гостя
+          {order.customerPhone && `: ${order.customerPhone}`}.
+        </p>
+        <FormError error={changeStatus.error} />
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 px-6"
+            onClick={() => setConfirmNoCode(false)}
+          >
+            Назад
+          </Button>
+          <Button
+            type="button"
+            className="min-h-11 px-6"
+            disabled={changeStatus.isPending}
+            onClick={() =>
+              changeStatus.mutate({ id: order.id, status: "completed" })
+            }
+          >
+            Телефон совпал, выдать
+          </Button>
+        </div>
+      </Dialog>
 
       <Dialog
         open={confirmCancel}
@@ -56,6 +95,7 @@ export function OrderStatusActions({ order }: { order: StaffOrder }) {
       >
         <p className="text-muted-foreground">
           {order.customerName} увидит, что заказ отменён. Вернуть его нельзя.
+          {order.paymentStatus === "paid" && " Деньги вернутся гостю."}
         </p>
         <FormError error={changeStatus.error} />
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

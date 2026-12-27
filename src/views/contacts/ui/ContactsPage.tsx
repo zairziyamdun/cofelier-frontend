@@ -10,7 +10,7 @@ export function ContactsPage() {
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-12 md:py-16">
       <h1 className="font-heading text-4xl md:text-5xl">Контакты</h1>
       <p className="mt-2 text-muted-foreground">
-        Заходите в мастерскую или закажите заранее — оплата при получении.
+        Заходите в мастерскую или закажите заранее и заберите по коду.
       </p>
 
       <div className="mt-8 grid gap-8 md:grid-cols-[1fr_2fr]">

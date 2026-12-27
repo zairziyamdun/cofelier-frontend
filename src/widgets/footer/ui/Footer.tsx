@@ -16,7 +16,7 @@ export function Footer() {
             <span className="font-heading text-2xl">{site.name}</span>
           </Link>
           <p className="text-sm text-cream/70">
-            {site.slogan}. Оплата при получении.
+            {site.slogan}. Заказ без регистрации.
           </p>
         </div>
 

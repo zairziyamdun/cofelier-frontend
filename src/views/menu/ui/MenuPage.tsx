@@ -14,7 +14,7 @@ export function MenuPage() {
       <header className="mb-8">
         <h1 className="font-heading text-4xl md:text-5xl">Меню</h1>
         <p className="mt-2 text-muted-foreground">
-          Обжариваем сами, варим при вас. Оплата при получении.
+          Обжариваем сами, варим при вас. Заказ — без регистрации.
         </p>
       </header>
       <Suspense fallback={<MenuListSkeleton />}>

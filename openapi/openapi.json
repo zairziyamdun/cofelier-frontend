@@ -1003,6 +1003,39 @@
         "tags": ["menu-admin"]
       }
     },
+    "/api/files/menu/{itemId}/{file}": {
+      "get": {
+        "operationId": "FilesController_menuPhoto",
+        "parameters": [
+          {
+            "name": "itemId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "WebP"
+          },
+          "404": {
+            "description": "Нет такого файла"
+          }
+        },
+        "summary": "Файл фото меню (режим «диск»)",
+        "tags": ["files"]
+      }
+    },
     "/api/users/staff": {
       "get": {
         "operationId": "UsersController_listStaff",
@@ -1315,6 +1348,9 @@
           },
           "409": {
             "description": "Позиции нет в меню или в наличии"
+          },
+          "429": {
+            "description": "Слишком много попыток"
           }
         },
         "security": [
@@ -1322,7 +1358,7 @@
             "cookie": []
           }
         ],
-        "summary": "Предзаказ клиента; оплата при получении",
+        "summary": "Предзаказ гостя или клиента; дальше — оплата",
         "tags": ["orders"]
       }
     },
@@ -1425,6 +1461,53 @@
         "tags": ["orders"]
       }
     },
+    "/api/orders/pickup": {
+      "post": {
+        "operationId": "OrdersController_pickUp",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffOrderDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нужно войти"
+          },
+          "403": {
+            "description": "Недостаточно прав"
+          },
+          "404": {
+            "description": "Заказа с таким кодом нет"
+          },
+          "409": {
+            "description": "Заказ ещё не готов"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Выдать готовый заказ по коду гостя",
+        "tags": ["orders"]
+      }
+    },
     "/api/orders/{id}/status": {
       "patch": {
         "operationId": "OrdersController_changeStatus",
@@ -1479,6 +1562,254 @@
         ],
         "summary": "Сменить статус по допустимому переходу",
         "tags": ["orders"]
+      }
+    },
+    "/api/orders/track/{token}": {
+      "get": {
+        "operationId": "GuestOrdersController_track",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Заказ не найден"
+          }
+        },
+        "summary": "Заказ по ссылке: статус и код выдачи",
+        "tags": ["orders"]
+      }
+    },
+    "/api/orders/track/{token}/repeat": {
+      "get": {
+        "operationId": "GuestOrdersController_repeat",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepeatOrderDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Заказ не найден"
+          }
+        },
+        "summary": "Строки заказа для «Повторить» без входа",
+        "tags": ["orders"]
+      }
+    },
+    "/api/orders/track/{token}/pay": {
+      "post": {
+        "operationId": "GuestOrdersController_pay",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRedirectDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Заказ не найден"
+          },
+          "409": {
+            "description": "Уже оплачен, отменён или вышло время"
+          },
+          "429": {
+            "description": "Слишком много попыток"
+          }
+        },
+        "summary": "Начать оплату выбранным способом",
+        "tags": ["orders"]
+      }
+    },
+    "/api/orders/track/{token}/claim": {
+      "post": {
+        "operationId": "GuestOrdersController_claim",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Заказ не найден"
+          },
+          "409": {
+            "description": "Заказ уже в другом аккаунте"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Сохранить гостевой заказ в свой аккаунт",
+        "tags": ["orders"]
+      }
+    },
+    "/api/payments/test/{externalId}": {
+      "get": {
+        "operationId": "TestPaymentsController_find",
+        "parameters": [
+          {
+            "name": "externalId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestPaymentDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Оплата не найдена"
+          }
+        },
+        "summary": "Тестовая оплата: сумма и способ",
+        "tags": ["payments"]
+      }
+    },
+    "/api/payments/test/{externalId}/confirm": {
+      "post": {
+        "operationId": "TestPaymentsController_confirm",
+        "parameters": [
+          {
+            "name": "externalId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestPaymentDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Оплата не найдена"
+          }
+        },
+        "summary": "Тестовая оплата прошла",
+        "tags": ["payments"]
+      }
+    },
+    "/api/payments/test/{externalId}/decline": {
+      "post": {
+        "operationId": "TestPaymentsController_decline",
+        "parameters": [
+          {
+            "name": "externalId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestPaymentDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Оплата не найдена"
+          }
+        },
+        "summary": "Гость отказался от тестовой оплаты",
+        "tags": ["payments"]
       }
     }
   },
@@ -2446,6 +2777,11 @@
               "$ref": "#/components/schemas/OrderLineDto"
             }
           },
+          "phone": {
+            "type": "string",
+            "example": "+7 700 123 45 67",
+            "description": "Связаться с гостем, если что-то не так с заказом"
+          },
           "comment": {
             "type": "string",
             "nullable": true,
@@ -2463,11 +2799,12 @@
             "example": 3600
           }
         },
-        "required": ["items"]
+        "required": ["items", "phone"]
       },
       "OrderStatus": {
         "type": "string",
         "enum": [
+          "awaiting_payment",
           "new",
           "accepted",
           "preparing",
@@ -2475,6 +2812,11 @@
           "completed",
           "cancelled"
         ]
+      },
+      "OrderPaymentState": {
+        "type": "string",
+        "enum": ["unpaid", "paid", "refunding", "refunded"],
+        "description": "null — старый заказ с оплатой при получении"
       },
       "OrderItemModifierDto": {
         "type": "object",
@@ -2583,11 +2925,45 @@
             "type": "string",
             "format": "date-time"
           },
+          "paymentStatus": {
+            "nullable": true,
+            "description": "null — старый заказ с оплатой при получении",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderPaymentState"
+              }
+            ]
+          },
           "items": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/OrderItemDto"
             }
+          },
+          "trackingToken": {
+            "type": "string",
+            "nullable": true,
+            "description": "Секрет ссылки /order/<token>"
+          },
+          "pickupCode": {
+            "type": "string",
+            "nullable": true,
+            "example": "4827",
+            "description": "Код выдачи: есть с оплаты до выдачи"
+          },
+          "payUntil": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "До какого момента можно оплатить; null — уже не нужно"
+          },
+          "lastPaymentFailed": {
+            "type": "boolean",
+            "description": "Последняя попытка оплаты не прошла"
+          },
+          "inAccount": {
+            "type": "boolean",
+            "description": "Сохранён в аккаунте клиента"
           }
         },
         "required": [
@@ -2597,7 +2973,13 @@
           "comment",
           "pickupAt",
           "createdAt",
-          "items"
+          "paymentStatus",
+          "items",
+          "trackingToken",
+          "pickupCode",
+          "payUntil",
+          "lastPaymentFailed",
+          "inAccount"
         ]
       },
       "RepeatModifierDto": {
@@ -2710,6 +3092,15 @@
             "type": "string",
             "format": "date-time"
           },
+          "paymentStatus": {
+            "nullable": true,
+            "description": "null — старый заказ с оплатой при получении",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderPaymentState"
+              }
+            ]
+          },
           "items": {
             "type": "array",
             "items": {
@@ -2718,7 +3109,17 @@
           },
           "customerName": {
             "type": "string",
-            "example": "Анна"
+            "example": "Анна",
+            "description": "Без аккаунта — «Гость»"
+          },
+          "customerPhone": {
+            "type": "string",
+            "nullable": true,
+            "example": "+77001234567"
+          },
+          "needsPickupCode": {
+            "type": "boolean",
+            "description": "Выдаётся по коду, который назовёт гость"
           }
         },
         "required": [
@@ -2728,9 +3129,23 @@
           "comment",
           "pickupAt",
           "createdAt",
+          "paymentStatus",
           "items",
-          "customerName"
+          "customerName",
+          "customerPhone",
+          "needsPickupCode"
         ]
+      },
+      "PickupDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "4827",
+            "description": "Код, который назвал гость"
+          }
+        },
+        "required": ["code"]
       },
       "UpdateOrderStatusDto": {
         "type": "object",
@@ -2744,6 +3159,71 @@
           }
         },
         "required": ["status"]
+      },
+      "PaymentMethod": {
+        "type": "string",
+        "enum": ["kaspi", "halyk", "other_bank", "card"]
+      },
+      "StartPaymentDto": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethod"
+              }
+            ]
+          }
+        },
+        "required": ["method"]
+      },
+      "PaymentRedirectDto": {
+        "type": "object",
+        "properties": {
+          "redirectUrl": {
+            "type": "string",
+            "description": "Куда отправить гостя: страница банка или путь на сайте",
+            "example": "/pay/test/6f1c…"
+          }
+        },
+        "required": ["redirectUrl"]
+      },
+      "PaymentStatus": {
+        "type": "string",
+        "enum": ["pending", "paid", "failed", "refund_pending", "refunded"]
+      },
+      "TestPaymentDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "number",
+            "example": 12
+          },
+          "amount": {
+            "type": "number",
+            "example": 3000,
+            "description": "Сумма в целых тенге"
+          },
+          "method": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethod"
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentStatus"
+              }
+            ]
+          },
+          "trackingToken": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": ["orderId", "amount", "method", "status", "trackingToken"]
       }
     }
   }

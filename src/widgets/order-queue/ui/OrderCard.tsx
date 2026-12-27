@@ -1,5 +1,6 @@
 import { OrderLines, type StaffOrder } from "@/entities/order";
 import { OrderStatusActions } from "@/features/order-status";
+import { phoneHref } from "@/shared/config";
 import { formatTime } from "@/shared/lib/format-time";
 import { cn } from "@/shared/lib/utils";
 
@@ -27,6 +28,18 @@ export function OrderCard({
           <p className="text-sm text-muted-foreground">
             создан в {formatTime(order.createdAt)}
           </p>
+          {order.customerPhone && (
+            <a
+              href={phoneHref(order.customerPhone)}
+              className="inline-flex min-h-11 items-center text-sm text-copper"
+            >
+              {order.customerPhone}
+            </a>
+          )}
+          {/* Старые заказы оформлены до оплаты на сайте. */}
+          {order.paymentStatus === null && (
+            <p className="text-sm font-semibold">Не оплачен — взять оплату</p>
+          )}
         </div>
         <span
           className={cn(
