@@ -14,7 +14,7 @@ import { useLogin } from "../api/use-login";
 
 export function LoginForm() {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const next = useSearchParams().get("next");
   const login = useLogin();
   const cooldown = useRateLimitCooldown();
 
@@ -28,11 +28,7 @@ export function LoginForm() {
       },
       {
         onSuccess: (user) => {
-          const next = safeRedirectPath(
-            searchParams.get("next"),
-            homePathFor(user.role),
-          );
-          router.replace(next);
+          router.replace(safeRedirectPath(next, homePathFor(user.role)));
           // Серверные компоненты перечитают сессию из новой cookie.
           router.refresh();
         },
@@ -92,7 +88,12 @@ export function LoginForm() {
       </Button>
       <p className="text-center text-sm text-muted-foreground">
         Нет аккаунта?{" "}
-        <Link href="/register" className="text-copper hover:underline">
+        <Link
+          href={
+            next ? `/register?next=${encodeURIComponent(next)}` : "/register"
+          }
+          className="text-copper hover:underline"
+        >
           Зарегистрироваться
         </Link>
       </p>

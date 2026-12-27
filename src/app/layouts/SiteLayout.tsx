@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 
 import { CartBar } from "@/features/cart";
 import { Footer } from "@/widgets/footer";
@@ -10,7 +10,10 @@ export function SiteLayout({ children }: { children: ReactNode }) {
     <>
       <Header />
       {children}
-      <CartBar />
+      {/* Полоса смотрит на адрес, а на /order/[token] он известен только при запросе. */}
+      <Suspense fallback={null}>
+        <CartBar />
+      </Suspense>
       <Footer />
     </>
   );

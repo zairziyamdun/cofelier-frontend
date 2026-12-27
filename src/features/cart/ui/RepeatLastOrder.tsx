@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import type { MenuCategory } from "@/entities/menu-item";
-import { useRepeatOrder } from "@/entities/order";
+import { useDeviceOrders, useRepeatOrder } from "@/entities/order";
 import { isStaff, useCurrentUser } from "@/entities/user";
 import { cn } from "@/shared/lib/utils";
 import { Button, buttonVariants } from "@/shared/ui/button";
@@ -14,22 +14,28 @@ import { repeatSummary, repeatToCart } from "../lib/repeat";
 import { addToCart } from "../model/cart-store";
 
 // «Как в прошлый раз»: постоянный гость повторяет заказ в два касания
-// (повторить → оформить). Видно только вошедшему клиенту с заказами.
+// (повторить → оформить). У вошедшего — последний заказ аккаунта, у гостя —
+// последний оплаченный с этого телефона.
 export function RepeatLastOrder({
   categories,
 }: {
   categories: MenuCategory[];
 }) {
   const { data: user } = useCurrentUser();
+  const token = useDeviceOrders()?.lastPaidToken;
+  // undefined — вход ещё проверяется.
+  const isGuest = user === null;
   const isClient = Boolean(user && !isStaff(user.role));
-  const repeat = useRepeatOrder(isClient);
+  const source = isClient ? "account" : isGuest && token ? { token } : null;
+  const repeat = useRepeatOrder(source);
   const [result, setResult] = useState<{
     added: number;
     unavailable: { name: string; reason: string }[];
   } | null>(null);
 
-  const data = repeat.data;
-  if (!isClient || !data || data.lines.length === 0) return null;
+  // Без источника не показываем и кеш: после выхода в нём заказ аккаунта.
+  const data = source && repeat.data;
+  if (!data || data.lines.length === 0) return null;
   const { lines, unavailable } = repeatToCart(data, categories);
   // Повторять нечего — карточка только мешала бы.
   if (lines.length === 0 && !result) return null;

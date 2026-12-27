@@ -3,13 +3,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { menuKeys, publicMenuQueryOptions } from "@/entities/menu-item";
 import {
   cartTotal,
-  clearCart,
   QuantityStepper,
   repriceCart,
   repriceLine,
@@ -24,7 +22,6 @@ import { Button, buttonVariants } from "@/shared/ui/button";
 
 export function CartPanel() {
   const cart = useCart();
-  const router = useRouter();
   const queryClient = useQueryClient();
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -145,10 +142,6 @@ export function CartPanel() {
           }))}
           total={total}
           onStale={() => void refreshFromMenu()}
-          onPlaced={() => {
-            clearCart();
-            router.push("/account");
-          }}
         />
       </div>
     </div>

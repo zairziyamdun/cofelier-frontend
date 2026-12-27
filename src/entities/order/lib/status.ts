@@ -2,6 +2,7 @@ import type { OrderStatus } from "../model/types";
 
 // Те же статусы и переходы, что в бэкенде (orders/order-status.ts).
 export const statusLabels: Record<OrderStatus, string> = {
+  awaiting_payment: "Ждёт оплаты",
   new: "Новый",
   accepted: "Принят",
   preparing: "Готовится",
@@ -12,10 +13,11 @@ export const statusLabels: Record<OrderStatus, string> = {
 
 // Что видит клиент: человеческая фраза вместо статуса.
 export const statusHints: Record<OrderStatus, string> = {
-  new: "Ждёт подтверждения бариста",
+  awaiting_payment: "Ждёт оплаты",
+  new: "Оплачен — бариста скоро примет заказ",
   accepted: "Бариста принял заказ",
   preparing: "Готовим",
-  ready: "Готово — заберите у стойки",
+  ready: "Готово — назовите код у стойки",
   completed: "Выдан",
   cancelled: "Отменён",
 };
@@ -39,6 +41,7 @@ export type StaffAction = {
 
 // Кнопки бариста для каждого статуса: шаг вперёд и, пока можно, отмена.
 export const staffActions: Record<OrderStatus, StaffAction[]> = {
+  awaiting_payment: [],
   new: [
     { to: "accepted", label: "Принять", tone: "primary" },
     { to: "cancelled", label: "Отменить", tone: "cancel" },

@@ -9,6 +9,7 @@ import {
   useLiveOrders,
   useOrderQueue,
 } from "@/entities/order";
+import { PickUpByCode } from "@/features/order-status";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 
@@ -97,6 +98,8 @@ export function OrderQueue() {
           {soundOn ? "Звук включён" : "Включить звук"}
         </Button>
       </div>
+
+      <PickUpByCode />
 
       {orders.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border p-6 text-muted-foreground">

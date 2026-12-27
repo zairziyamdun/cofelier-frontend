@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import {
@@ -11,6 +11,7 @@ import {
   passwordRules,
 } from "@/entities/user";
 import { isRateLimited, useRateLimitCooldown } from "@/shared/api";
+import { safeRedirectPath } from "@/shared/lib/redirect";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Field, Input } from "@/shared/ui/input";
@@ -21,6 +22,7 @@ const MISMATCH_MESSAGE = "Пароли не совпадают";
 
 export function RegisterForm() {
   const router = useRouter();
+  const next = useSearchParams().get("next");
   const register = useRegister();
   const cooldown = useRateLimitCooldown();
   const [password, setPassword] = useState("");
@@ -47,7 +49,7 @@ export function RegisterForm() {
       },
       {
         onSuccess: () => {
-          router.replace("/account");
+          router.replace(safeRedirectPath(next, "/account"));
           router.refresh();
         },
         onError: cooldown.startIfRateLimited,
@@ -177,7 +179,10 @@ export function RegisterForm() {
       </Button>
       <p className="text-center text-sm text-muted-foreground">
         Уже есть аккаунт?{" "}
-        <Link href="/login" className="text-copper hover:underline">
+        <Link
+          href={next ? `/login?next=${encodeURIComponent(next)}` : "/login"}
+          className="text-copper hover:underline"
+        >
           Войти
         </Link>
       </p>

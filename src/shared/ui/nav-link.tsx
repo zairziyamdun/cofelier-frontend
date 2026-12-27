@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 
 import { cn } from "@/shared/lib/utils";
 
@@ -15,8 +15,25 @@ type NavLinkProps = {
   exact?: boolean;
 };
 
-// Клиентская ссылка ради подсветки текущего раздела и aria-current.
-export function NavLink({
+// Клиентская ссылка ради подсветки текущего раздела и aria-current. На адресах
+// с параметром (/order/[token]) путь при пререндере неизвестен (cacheComponents):
+// до него — та же ссылка без подсветки.
+export function NavLink(props: NavLinkProps) {
+  const { href, className, children } = props;
+  return (
+    <Suspense
+      fallback={
+        <Link href={href} className={className}>
+          {children}
+        </Link>
+      }
+    >
+      <ActiveNavLink {...props} />
+    </Suspense>
+  );
+}
+
+function ActiveNavLink({
   href,
   children,
   className,

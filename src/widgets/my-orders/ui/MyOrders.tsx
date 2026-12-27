@@ -83,9 +83,27 @@ export function MyOrders() {
               {statusHints[order.status]}
             </p>
           )}
+          {order.pickupCode && (
+            <p>
+              Код выдачи:{" "}
+              <span className="font-heading text-2xl lining-nums tabular-nums">
+                {order.pickupCode}
+              </span>
+            </p>
+          )}
           <OrderLines order={order} />
           {order.comment && (
             <p className="text-sm text-muted-foreground">«{order.comment}»</p>
+          )}
+          {order.trackingToken && (
+            <Link
+              href={`/order/${order.trackingToken}`}
+              className="flex min-h-11 items-center self-start text-copper hover:underline"
+            >
+              {order.status === "awaiting_payment"
+                ? "Оплатить"
+                : "Открыть заказ"}
+            </Link>
           )}
         </li>
       ))}

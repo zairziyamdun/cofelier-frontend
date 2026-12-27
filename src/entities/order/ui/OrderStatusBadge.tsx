@@ -4,6 +4,7 @@ import { statusLabels } from "../lib/status";
 import type { OrderStatus } from "../model/types";
 
 const tones: Record<OrderStatus, string> = {
+  awaiting_payment: "bg-muted text-foreground",
   new: "bg-copper text-charcoal",
   accepted: "bg-accent text-accent-foreground",
   preparing: "bg-accent text-accent-foreground",
