@@ -13,7 +13,8 @@ Next.js 16 (App Router) + Tailwind 4 + FSD, TanStack Query, shadcn/ui. Что з
 ```
 app/                  роутинг Next.js — page.tsx / layout.tsx / error.tsx / route.ts
   (site)/             сайт: /, /menu, /about, /contacts,           (есть)
-                      /login, /register, /account (+ мои заказы), /cart (есть)
+                      /login, /register, /account (+ мои заказы), /cart,
+                      /order/[token] (заказ гостя), /pay/test/[paymentId] (есть)
   (admin)/admin/      панель: обзор, orders (живая очередь),       (есть)
                       menu (редактор), staff (сотрудники и роли)
                       stats                                        (заглушка, этап 7)
@@ -22,17 +23,19 @@ app/                  роутинг Next.js — page.tsx / layout.tsx / error.t
 proxy.ts              без cookie на /admin и /account — сразу на вход (есть)
 src/
   app/                слой FSD app: providers/, layouts/ (Site, Admin), styles/ (есть)
-  views/              home, menu, about, contacts, auth, account, cart, admin (есть)
+  views/              home, menu, about, contacts, auth, account, cart, order,
+                      test-payment, admin                          (есть)
   widgets/            header, footer, menu-list, product-sheet, admin-sidebar,
                       menu-editor, cart-panel, my-orders, order-queue,
-                      staff-manager                                (есть)
+                      staff-manager, order-tracker, device-orders  (есть)
                       gallery                                      (план, этап 7)
   features/           auth/login, auth/register, auth/logout       (есть)
                       menu-admin/item-editor, menu-admin/item-photos,
                       menu-admin/item-modifiers, menu-admin/modifier-groups,
                       menu-admin/stop-list,
                       menu-admin/category-editor,
-                      cart, checkout, order-status,
+                      cart, checkout, pay-order, test-payment, save-order,
+                      order-status,
                       staff/create, staff/access                   (есть)
   entities/           menu-item, user, order                       (есть)
   shared/             ui, lib (format-price, format-time), api, brand, (есть)
@@ -211,10 +214,21 @@ src/entities/menu-item/
   `useSyncExternalStore`: на сервере и при гидратации снимок `null` («ещё не
   загружена» — скелетон или неактивная кнопка), вкладки синхронизируются
   событием `storage`. Цена в корзине — только для показа: сумму считает
-  сервер, в запрос уходят `menuItemId` и `quantity`. Модуль помечен
+  сервер, в запрос уходят позиции, добавки и `expectedTotal`. Модуль помечен
   `"use client"`: серверная шапка импортирует `CartLink` через тот же index.
 - **Оформление** (`features/checkout`) не импортирует корзину (слайсы одного
-  слоя): `CartPanel` (виджет) передаёт строки и очищает корзину в `onPlaced`.
+  слоя): `CartPanel` (виджет) передаёт строки. Входа не требует: телефон, время,
+  способ оплаты — и сразу на страницу оплаты (`openPayment`).
+- **Заказ гостя** (`widgets/order-tracker`, `/order/[token]`): секрет в адресе —
+  единственный «вход» гостя, поэтому страница закрыта от поиска. Статус —
+  опрос раз в 5 с, пока заказ меняется (в сокет без входа не пускают). Корзину
+  очищает она, когда сервер подтвердил оплату: отказ не теряет выбор.
+- **Память устройства** (`entities/order/model/device-orders-store.ts`) —
+  `localStorage`: телефон, секреты последних 10 заказов, последний оплаченный
+  (для «Повторить»). Из неё `widgets/device-orders` показывает заказ в меню и
+  корзине.
+- **Адреса с параметром** и `cacheComponents`: `usePathname` / `useParams` —
+  только под `<Suspense>`, поэтому он есть внутри `NavLink` и вокруг `CartBar`.
 - Время в клиентских компонентах (`new Date()`) — только после загрузки
   данных или в `useState(() => …)` внутри уже клиентской ветки: при
   пререндере с cacheComponents чтение времени — ошибка.
@@ -285,6 +299,9 @@ src/entities/menu-item/
   (`repriceLine` по свежему меню: новые цены, убранные строки — сообщение).
 - **Заказ у бариста и в кабинете** (`entities/order/ui/OrderLines.tsx`): под
   строкой жирным — только добавки, отличные от вариантов по умолчанию.
+- **Выдача по коду** (`features/order-status`): поле кода над очередью
+  (`PickUpByCode`); на готовом заказе — «Выдать без кода» с подтверждением:
+  сверить телефон.
 - **Добавки в админке** — раздел «Добавки» на `/admin/menu`
   (`features/menu-admin/modifier-groups`): группы, варианты, надбавки, «по
   умолчанию», стоп-лист варианта переключателем. Группы к товару —
@@ -296,12 +313,14 @@ src/entities/menu-item/
   меряется (`use-menu-scroll.ts`), раздел на экране подсвечивается, полоса
   сама держит его в поле зрения; у первого раздела — в начале, где поиск.
 - **«Как в прошлый раз»** (`features/cart/ui/RepeatLastOrder.tsx`) — вверху
-  меню у вошедшего клиента: `GET /api/orders/my/repeat` (сервер проверил
+  меню: у клиента `GET /api/orders/my/repeat`, у гостя — последний оплаченный
+  с этого телефона, `GET /api/orders/track/{token}/repeat` (сервер проверил
   строки по меню), цены — по свежему меню (`lib/repeat.ts`), «Повторить» кладёт
   всё в корзину; недоступное — списком с причиной.
 - **Полоса корзины** (`features/cart/ui/CartBar.tsx`) — в `SiteLayout` после
   страницы: «N позиций · сумма → Оформить»; `sticky`, поэтому в конце страницы
-  встаёт над подвалом. Нет на `/cart`, входе и регистрации.
+  встаёт над подвалом. Нет на `/cart`, страницах заказа и
+  оплаты, входе и регистрации.
 - **Фото в админке** — `features/menu-admin/item-photos` (`PhotoManager`) в
   слоте `photos` формы позиции: камера или галерея, сжатие в браузере
   (`compress-image.ts`, до 2400 px, WebP), загрузка по одному файлу, порядок
