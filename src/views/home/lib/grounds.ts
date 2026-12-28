@@ -6,6 +6,7 @@ import {
   Matrix4,
   Mesh,
   MeshStandardMaterial,
+  OctahedronGeometry,
 } from "three";
 
 import { CRUMBLE } from "./bean-material";
@@ -15,6 +16,8 @@ type GroundsOptions = {
   /** Поверхность зерна, из которой вылетает крошка. */
   source: ArrayLike<number>;
   count: number;
+  /** Телефон: крошка попроще и без воронки — разлетелась и растаяла. */
+  light: boolean;
   random: () => number;
   grind: { value: number };
   noise: Data3DTexture;
@@ -55,15 +58,23 @@ vec4 millAt(vec3 center) {
 }
 `;
 
-const PLACE = /* glsl */ `
+const place = (light: boolean) => /* glsl */ `
 float age = clamp((uGrind * ${CRUMBLE} - grindAt(aStart)) / 0.7, 0.0, 1.0);
 vec3 center = uBean[3].xyz;
 vec3 from = (uBean * vec4(aStart, 1.0)).xyz;
 vec3 away = normalize(from - center + (aSeed.xyz - 0.5) * 0.9);
 vec3 burst = from + away * (1.0 - pow(1.0 - age, 3.0)) * (0.25 + 0.7 * aSeed.y) * uSize;
 burst.y -= age * age * 0.5;
-vec4 mill = millAt(center);
-float settled = smoothstep(0.3, 1.0, age);
+${
+  light
+    ? /* glsl */ `// Повисает облаком, а потом тает: у каждой крошки своя очередь.
+burst += away * uDrain * 0.6 * uSize;
+burst.y += sin(uTime * 0.5 + aSeed.x * 6.2832) * 0.05 - uDrain * uDrain * 0.7;
+vec4 mill = vec4(burst, 1.0 - smoothstep(aSeed.w * 0.55, aSeed.w * 0.55 + 0.45, uDrain));
+float settled = age;`
+    : /* glsl */ `vec4 mill = millAt(center);
+float settled = smoothstep(0.3, 1.0, age);`
+}
 float grain = (0.008 + 0.021 * aSeed.w * aSeed.w) * uSize
   * smoothstep(0.0, 0.04, age) * mix(1.0, mill.w, settled);
 vec3 transformed = spin(aSeed.xyz * 6.2832 + uTime * (0.4 + aSeed.w)) * position * grain
@@ -72,18 +83,21 @@ vec3 transformed = spin(aSeed.xyz * 6.2832 + uTime * (0.4 + aSeed.w)) * position
 
 /**
  * Молотый кофе: крошка вылетает из тех мест зерна, где оно уже рассыпалось,
- * закручивается воронкой и сыплется вниз. Всё движение — в шейдере, на
+ * закручивается воронкой и сыплется вниз (на телефоне — тает). Всё движение — в шейдере, на
  * процессоре ни одной крошки не считаем.
  */
 export function createGrounds({
   source,
   count,
+  light,
   random,
   grind,
   noise,
   fall,
 }: GroundsOptions) {
-  const chip = new IcosahedronGeometry(1, 0);
+  const chip = light
+    ? new OctahedronGeometry(1, 0)
+    : new IcosahedronGeometry(1, 0);
   const position = chip.getAttribute("position");
   // Осколок, а не шарик: вершины сдвинуты, одинаковые — одинаково.
   for (let index = 0; index < position.count; index += 1) {
@@ -127,7 +141,7 @@ export function createGrounds({
     roughness: 0.85,
     flatShading: true,
   });
-  material.customProgramCacheKey = () => "bean-grounds";
+  material.customProgramCacheKey = () => `bean-grounds-${light}`;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -135,7 +149,7 @@ export function createGrounds({
         "#include <common>",
         `#include <common>\nvarying float vShade;\n${VERTEX}`,
       )
-      .replace("#include <begin_vertex>", `${PLACE}\nvShade = aSeed.y;`);
+      .replace("#include <begin_vertex>", `${place(light)}\nvShade = aSeed.y;`);
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nvarying float vShade;")
       .replace(

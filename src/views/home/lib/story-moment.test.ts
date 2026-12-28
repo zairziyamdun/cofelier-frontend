@@ -15,7 +15,7 @@ describe("storyMoment", () => {
     expect(storyMoment(400 / 500, length)).toBeCloseTo(2);
   });
 
-  it("спуск камеры идёт вровень с прокруткой", () => {
+  it("спуск камеры занимает ровно один экран прокрутки", () => {
     expect(storyMoment(350 / 500, length)).toBeCloseTo(1.5);
   });
 });

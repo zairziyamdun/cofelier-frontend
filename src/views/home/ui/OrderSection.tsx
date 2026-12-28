@@ -16,20 +16,29 @@ export function OrderSection() {
       aria-labelledby="order-title"
       className="pointer-events-auto relative flex min-h-svh"
     >
-      <div className="mx-auto flex w-full max-w-6xl flex-col px-4 pt-30 pb-10 sm:pt-20 wide:justify-center wide:pt-20 wide:pb-0">
-        <p className="text-xs tracking-[0.2em] text-copper uppercase md:text-sm">
+      <div
+        data-order-body
+        className="mx-auto flex min-h-svh w-full max-w-6xl flex-col px-4 pt-30 pb-10 sm:pt-20 wide:justify-center wide:pt-20 wide:pb-0"
+      >
+        <p
+          data-order-part
+          className="text-xs tracking-[0.2em] text-copper uppercase md:text-sm"
+        >
           {order.eyebrow}
         </p>
         <h2
           id="order-title"
-          data-split
+          data-order-part
           className="mt-3 font-heading text-[min(10.4vw,12svh)] leading-[0.95] tracking-tight md:mt-5 wide:max-w-[7em] wide:text-[min(8vw,14svh,6.5rem)]"
         >
           {order.title}
         </h2>
 
         <div className="mt-auto flex max-w-md flex-col pt-[30svh] wide:mt-0 wide:pt-[4svh] [@media(max-height:480px)]:pt-3">
-          <ol className="relative flex flex-col gap-3 md:gap-4 [@media(max-height:480px)]:gap-1">
+          <ol
+            data-order-part
+            className="relative flex flex-col gap-3 md:gap-4 [@media(max-height:480px)]:gap-1"
+          >
             {/* Линия шагов прибывает вместе с кофе в чашке. */}
             <span
               aria-hidden="true"
@@ -54,7 +63,10 @@ export function OrderSection() {
             ))}
           </ol>
 
-          <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-2 wide:mt-[4svh] [@media(max-height:480px)]:mt-3">
+          <div
+            data-order-part
+            className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-2 wide:mt-[4svh] [@media(max-height:480px)]:mt-3"
+          >
             <span data-magnetic className="inline-block">
               <Link
                 href={order.cta.href}
@@ -75,7 +87,9 @@ export function OrderSection() {
               </span>
             </Link>
           </div>
-          <p className="mt-3 text-sm text-cream/60">{order.text}</p>
+          <p data-order-part className="mt-3 text-sm text-cream/60">
+            {order.text}
+          </p>
         </div>
       </div>
     </section>

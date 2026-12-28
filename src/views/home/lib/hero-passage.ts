@@ -18,10 +18,11 @@ export function passageLength(root: HTMLElement | null) {
   const stage = root?.querySelector<HTMLElement>("[data-passage-next]");
   if (!root || !stage) return 0;
   const style = getComputedStyle(root);
-  const passage = Number(style.getPropertyValue("--passage")) || 1;
-  const exit = Number(style.getPropertyValue("--exit")) || 0;
-  // Остаток секции — это проход и уход напитков, вместе.
+  const read = (name: string) => Number(style.getPropertyValue(name)) || 0;
+  const passage = read("--passage") || 1;
+  // Остаток секции — проход, долистывание высоких напитков и их уход.
   return (
-    ((root.offsetHeight - stage.offsetHeight) * passage) / (passage + exit)
+    ((root.offsetHeight - stage.offsetHeight) * passage) /
+    (passage + read("--tall") + read("--exit"))
   );
 }

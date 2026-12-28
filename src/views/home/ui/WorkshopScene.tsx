@@ -22,8 +22,8 @@ export default function WorkshopScene() {
     const wrap = wrapRef.current;
     if (!wrap) return;
     return mountScene(wrap, {
-      create: (canvas, { fogColor, animated, layout }) =>
-        new WorkshopField(canvas, fogColor, animated, layout),
+      create: (canvas, { fogColor, animated, layout, light }) =>
+        new WorkshopField(canvas, fogColor, animated, layout, light),
       range: workshopRange(wrap),
       still: STILL,
       warmUp: WARM_UP,

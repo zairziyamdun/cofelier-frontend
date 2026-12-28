@@ -1,0 +1,64 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Свет студии</title>
+<!--
+  Готовит public/textures/studio-light.png — отражения для 3D-сцен главной
+  (src/views/home/lib/studio-light.ts). Считать их у гостя дорого: телефон
+  замирает. Пересобирать, если меняете свет здесь или версию three:
+    npx serve .   →   /scripts/bake-studio-light.html   →   сохранить картинку
+-->
+<script type="importmap">
+  { "imports": { "three": "/node_modules/three/build/three.module.js" } }
+</script>
+<script type="module">
+  import {
+    BoxGeometry,
+    Color,
+    DataUtils,
+    Mesh,
+    MeshBasicMaterial,
+    PMREMGenerator,
+    Scene,
+    WebGLRenderer,
+  } from "three";
+
+  // Тёмная комната с одной длинной лампой, а не белый павильон: блик узкий.
+  const room = new Scene();
+  const box = new BoxGeometry();
+  const add = (color, power, position, scale) => {
+    const mesh = new Mesh(
+      box,
+      new MeshBasicMaterial({ color: new Color(color).multiplyScalar(power) }),
+    );
+    mesh.position.set(...position);
+    mesh.scale.set(...scale);
+    room.add(mesh);
+  };
+  add(0xffd9a8, 14, [5, 4, 2], [0.4, 0.4, 7]);
+  add(0x795035, 0.5, [-7, 1, -3], [0.3, 5, 5]);
+
+  const renderer = new WebGLRenderer();
+  const target = new PMREMGenerator(renderer).fromScene(room, 0.03, 0.1, 100, {
+    size: 64,
+  });
+  const { width, height } = target;
+  const half = new Uint16Array(width * height * 4);
+  renderer.readRenderTargetPixels(target, 0, 0, width, height, half);
+
+  // Корень из яркости: в 8 бит помещаются и лампа, и полутьма.
+  const MAX = 16;
+  const canvas = document.createElement("canvas");
+  Object.assign(canvas, { width, height });
+  const context = canvas.getContext("2d");
+  const image = context.createImageData(width, height);
+  let peak = 0;
+  half.forEach((value, index) => {
+    const light = DataUtils.fromHalfFloat(value);
+    if (index % 4 < 3) peak = Math.max(peak, light);
+    image.data[index] =
+      index % 4 === 3 ? 255 : Math.round(Math.sqrt(light / MAX) * 255);
+  });
+  context.putImageData(image, 0, 0);
+  document.body.append(canvas);
+  window.baked = { url: canvas.toDataURL("image/png"), width, height, peak };
+</script>

@@ -73,11 +73,14 @@ export class FocusLayer {
     }),
   );
 
-  /** height — высота текстуры в пикселях: чем меньше, тем сильнее размытие. */
+  /**
+   * height — высота текстуры в пикселях: чем меньше, тем сильнее размытие;
+   * steps — шаги проходов: растущий шаг даёт мягкость без полос.
+   */
   constructor(
     private readonly layer: number,
     private readonly height: number,
-    private readonly spread: number,
+    private readonly steps: readonly number[],
   ) {}
 
   /** Текстура, в которую рисуется план: под неё готовят шейдеры. */
@@ -100,8 +103,7 @@ export class FocusLayer {
     renderer.clear();
     renderer.render(scene, camera);
 
-    // Два прохода с растущим шагом: мягко и без полос от крупного шага.
-    for (const step of [1, this.spread]) {
+    for (const step of this.steps) {
       this.pass(renderer, front, back, step / front.width, 0);
       this.pass(renderer, back, front, 0, step / front.height);
     }

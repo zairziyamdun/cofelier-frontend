@@ -3,7 +3,7 @@ import { gsap, MOTION_OK, ScrollTrigger, SplitText } from "@/shared/lib/gsap";
 import { ROAST_DEGREES, WORKSHOP } from "../config/workshop";
 
 import { heroPassage, passageLength } from "./hero-passage";
-import { workshopRange } from "./workshop-range";
+import { storyLength, workshopRange } from "./workshop-range";
 
 // Анимации главной. Разметка серверная и размечена data-атрибутами;
 // здесь только поведение. Вступление hero — в CSS (globals.css): оно не ждёт JS.
@@ -30,11 +30,12 @@ export function setupHomeMotion(root: HTMLElement) {
       beamFade(root);
       splitHeadings(root);
       reveals(root);
-      cupStory(root);
+      const cleanCup = cupStory(root);
       const cleanMagnetic = finePointer
         ? magnetic(root, "[data-magnetic]")
         : undefined;
       return () => {
+        cleanCup?.();
         cleanWorkshop?.();
         cleanPassage?.();
         cleanWorld();
@@ -64,23 +65,38 @@ function beamFade(root: HTMLElement) {
 }
 
 // Первые три сцены лежат стопкой и прилипают к экрану (globals.css). Если
-// напитки выше экрана (маленький телефон), их сначала дают долистать.
+// напитки выше экрана (телефон), прокрутка сначала довозит их до низа. Высота
+// у каждого напитка своя — при смене все отрезки пересчитываем, иначе зерно
+// начнёт сыпаться раньше, чем кадр встанет, и поедет вверх вместе с ним.
 function stackWorld(root: HTMLElement) {
   root.dataset.world = "stacked";
   const drinks = root.querySelector<HTMLElement>("[data-passage-next]");
+  const stage = root.querySelector<HTMLElement>("[data-workshop-stage]");
+  const order = root.querySelector<HTMLElement>("[data-order-body]");
+  let tall = 0;
+  let spill = 0;
   const measure = () => {
-    const tall = !!drinks && drinks.offsetHeight > window.innerHeight + 8;
-    if (tall === root.hasAttribute("data-tall-drinks")) return;
-    root.toggleAttribute("data-tall-drinks", tall);
+    if (!drinks || !stage) return;
+    // Экран меряем кадром: innerHeight скачет вместе с адресной строкой.
+    const screen = stage.offsetHeight;
+    const next = Math.max(0, drinks.offsetHeight - screen);
+    const rest = Math.max(0, (order?.offsetHeight ?? 0) - screen);
+    if (next === tall && rest === spill) return;
+    tall = next;
+    spill = rest;
+    root.style.setProperty("--spill", String(rest));
+    root.style.setProperty("--tall", String((next / screen) * 100));
     ScrollTrigger.refresh();
   };
   measure();
   const observer = new ResizeObserver(measure);
-  if (drinks) observer.observe(drinks);
+  for (const element of [drinks, stage, order])
+    if (element) observer.observe(element);
   return () => {
     observer.disconnect();
     delete root.dataset.world;
-    root.removeAttribute("data-tall-drinks");
+    root.style.removeProperty("--tall");
+    root.style.removeProperty("--spill");
   };
 }
 
@@ -114,6 +130,28 @@ function passage(root: HTMLElement) {
       { scale: 1, duration: 0.6, ease: "power2.out" },
       0.4,
     );
+
+  const tall = () => {
+    const share = getComputedStyle(stack).getPropertyValue("--tall");
+    const stage = root.querySelector<HTMLElement>("[data-workshop-stage]");
+    return ((Number(share) || 0) * (stage?.offsetHeight ?? 0)) / 100;
+  };
+  gsap.fromTo(
+    next,
+    { y: 0 },
+    {
+      y: () => -tall(),
+      ease: "none",
+      immediateRender: false,
+      scrollTrigger: {
+        trigger: stack,
+        start: () => `top+=${passageLength(stack)} top`,
+        end: () => `+=${Math.max(1, tall())}`,
+        scrub: true,
+        invalidateOnRefresh: true,
+      },
+    },
+  );
 
   // С клавиатуры в напитки можно попасть мимо прокрутки — подвозим экран.
   const onFocus = () => {
@@ -207,7 +245,7 @@ function workshopStory(root: HTMLElement) {
       },
       enter,
     );
-    // Последний шаг не гасим: он уезжает вверх вместе с кадром.
+    // Последний шаг гаснет уже на спуске к чашке (cupStory).
     if (exit < 1)
       timeline.to(
         parts,
@@ -245,19 +283,51 @@ function reveals(root: HTMLElement) {
   });
 }
 
-// «Ваша чашка» приезжает снизу, как обычная прокрутка: «Помол» уходит вверх
-// с той же скоростью, с какой спускается камера. Потом кофе прибывает, а
-// вместе с ним — шаги заказа.
+// «Ваша чашка»: на спуске камеры «Помол» гаснет, а вместо него проступает
+// заказ. Потом кофе прибывает, и вместе с ним — шаги.
 function cupStory(root: HTMLElement) {
   const section = root.querySelector<HTMLElement>("[data-workshop]");
   const order = section?.querySelector<HTMLElement>("[data-order]");
   if (!section || !order) return;
 
-  gsap.to(all(section, "[data-beat]").slice(-1), {
-    y: "-100svh",
-    ease: "none",
-    scrollTrigger: { ...workshopRange(section, "descent"), scrub: true },
-  });
+  const lastBeat = all(section, "[data-beat]").at(-1);
+  const parts = all(order, "[data-order-part]");
+  // Лежит поверх шагов «Мастерской»: до своей очереди скрыт.
+  gsap.set(parts, { opacity: 0 });
+  gsap
+    .timeline({
+      defaults: { ease: "none" },
+      scrollTrigger: {
+        ...workshopRange(section, "descent"),
+        scrub: true,
+        onUpdate: ({ progress }) =>
+          section.toggleAttribute("data-order-here", progress > 0.75),
+      },
+    })
+    .fromTo(
+      lastBeat?.querySelectorAll("[data-beat-part]") ?? [],
+      { autoAlpha: 1, y: 0 },
+      { autoAlpha: 0, y: "-7svh", duration: 0.3, immediateRender: false },
+      0.05,
+    )
+    .fromTo(
+      parts,
+      { opacity: 0, y: "5svh" },
+      { opacity: 1, y: 0, duration: 0.2, stagger: 0.03, ease: "power2.out" },
+      // Раньше нельзя: воронка ещё проезжает там, где встанет текст.
+      0.68,
+    )
+    .set({}, {}, 1);
+
+  // С клавиатуры до кнопки можно дойти мимо прокрутки — подвозим экран.
+  const onFocus = () => {
+    if (section.hasAttribute("data-order-here")) return;
+    const { workshop } = storyLength(section);
+    const top = section.getBoundingClientRect().top + window.scrollY;
+    const screen = window.innerHeight / 100;
+    window.scrollTo({ top: top + (workshop + 100) * screen });
+  };
+  order.addEventListener("focusin", onFocus);
 
   const timeline = gsap.timeline({
     defaults: { ease: "none" },
@@ -280,6 +350,11 @@ function cupStory(root: HTMLElement) {
     );
   });
   timeline.set({}, {}, 1);
+
+  return () => {
+    order.removeEventListener("focusin", onFocus);
+    section.removeAttribute("data-order-here");
+  };
 }
 
 // «Магнитные» кнопки тянутся к курсору — только для мыши. Селектор свой у
