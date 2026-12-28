@@ -1,7 +1,12 @@
+import { paymentMethods } from "../config/payment-methods";
+import type { PaymentMethod } from "../model/types";
+
 // Что телефон помнит о заказах гостя: номер, последние заказы и какой из них
 // оформлен из текущей корзины. Секреты ссылок — единственный «вход» гостя.
 export type DeviceOrders = {
   phone: string;
+  // Чем платили в прошлый раз — выбираем сразу.
+  method: PaymentMethod | null;
   // Секреты ссылок, новые сверху.
   tokens: string[];
   // Последний оплаченный — его предлагаем повторить.
@@ -14,6 +19,7 @@ export const MAX_DEVICE_ORDERS = 10;
 
 export const emptyDeviceOrders: DeviceOrders = {
   phone: "",
+  method: null,
   tokens: [],
   lastPaidToken: null,
   cartToken: null,
@@ -30,6 +36,9 @@ export function parseDeviceOrders(raw: string | null): DeviceOrders {
     const value = parsed as Record<string, unknown>;
     return {
       phone: textOrNull(value.phone) ?? "",
+      method:
+        paymentMethods.find(({ value: known }) => known === value.method)
+          ?.value ?? null,
       tokens: Array.isArray(value.tokens)
         ? value.tokens
             .filter((token): token is string => typeof token === "string")
@@ -47,10 +56,12 @@ export function withPlacedOrder(
   current: DeviceOrders,
   token: string,
   phone: string,
+  method: PaymentMethod,
 ): DeviceOrders {
   return {
     ...current,
     phone,
+    method,
     tokens: [token, ...current.tokens.filter((item) => item !== token)].slice(
       0,
       MAX_DEVICE_ORDERS,

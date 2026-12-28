@@ -20,7 +20,7 @@ export function usePlaceOrder() {
     mutationFn: async ({ body, method }: PlaceOrderInput): Promise<string> => {
       const order = unwrap(await http.POST("/api/orders", { body }));
       const token = order.trackingToken ?? "";
-      rememberPlacedOrder(token, body.phone);
+      rememberPlacedOrder(token, body.phone, method);
       queryClient.setQueryData(orderKeys.track(token), order);
       try {
         return await startPayment(token, method);

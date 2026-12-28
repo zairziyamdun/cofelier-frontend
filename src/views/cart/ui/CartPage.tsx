@@ -1,14 +1,24 @@
-import { CartPanel } from "@/widgets/cart-panel";
+import { Suspense } from "react";
+
+import { StudioMain } from "@/shared/ui/studio-main";
 import { DeviceOrders } from "@/widgets/device-orders";
+
+import { CartScreen } from "./CartScreen";
 
 export function CartPage() {
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-12">
-      <h1 className="mb-8 font-heading text-4xl md:text-5xl">Корзина</h1>
+    <StudioMain>
+      <h1 className="mb-5 font-heading text-5xl leading-none tracking-tight md:mb-10 md:text-7xl">
+        Ваш заказ
+      </h1>
       <div className="flex flex-col gap-12">
-        <CartPanel />
+        <Suspense
+          fallback={<div className="h-64 animate-pulse rounded-xl bg-muted" />}
+        >
+          <CartScreen />
+        </Suspense>
         <DeviceOrders />
       </div>
-    </main>
+    </StudioMain>
   );
 }

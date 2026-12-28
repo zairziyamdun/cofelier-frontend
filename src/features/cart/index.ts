@@ -1,8 +1,10 @@
 export {
   addToCart,
+  cartCount,
   cartTotal,
   clearCart,
   lineKey,
+  replaceLine,
   repriceCart,
   setQuantity,
   useCart,

@@ -123,3 +123,38 @@ export function selectedModifiers(item: MenuItem, selection: Selection) {
       }),
   );
 }
+
+export type ModifierDetail = {
+  group: string;
+  value: string;
+  /** Надбавка за штуку. */
+  price: number;
+  isDefault: boolean;
+};
+
+// Состав строки по группам: «Доп. шот: Эспрессо ×2, +700 ₸». Одно название
+// варианта («2 ложки») без группы гостю непонятно.
+export function modifierDetails(
+  item: MenuItem,
+  selection: Selection,
+): ModifierDetail[] {
+  return item.modifierGroups.flatMap((group) => {
+    const picked = selectedModifiers(
+      { ...item, modifierGroups: [group] },
+      selection,
+    );
+    if (picked.length === 0) return [];
+    return [
+      {
+        group: group.name,
+        value: picked.map(({ label }) => label).join(", "),
+        price: group.options.reduce(
+          (sum, option) =>
+            sum + option.priceDelta * (selection.get(option.id) ?? 0),
+          0,
+        ),
+        isDefault: picked.every(({ isDefault }) => isDefault),
+      },
+    ];
+  });
+}

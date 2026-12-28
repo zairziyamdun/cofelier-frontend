@@ -3,7 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { type PaymentMethod, PaymentMethodPicker } from "@/entities/order";
+import {
+  type PaymentMethod,
+  PaymentMethodPicker,
+  useDeviceOrders,
+} from "@/entities/order";
 import { formatPrice } from "@/shared/lib/format-price";
 import { openPayment } from "@/shared/lib/redirect";
 import { Button } from "@/shared/ui/button";
@@ -20,7 +24,9 @@ export function PayOrderForm({
   total: number;
 }) {
   const router = useRouter();
-  const [method, setMethod] = useState<PaymentMethod>("kaspi");
+  const device = useDeviceOrders();
+  const [chosen, setMethod] = useState<PaymentMethod | null>(null);
+  const method = chosen ?? device?.method ?? "kaspi";
   const pay = usePayOrder(token);
 
   return (
@@ -38,7 +44,7 @@ export function PayOrderForm({
       <Button
         type="submit"
         size="lg"
-        className="min-h-12"
+        className="min-h-12 rounded-full bg-copper text-base text-charcoal hover:bg-copper/85"
         disabled={pay.isPending}
       >
         {pay.isPending ? "Открываем оплату…" : `Оплатить ${formatPrice(total)}`}

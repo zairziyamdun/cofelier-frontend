@@ -4,6 +4,7 @@ import type { MenuItem, ModifierGroup } from "../model/types";
 import {
   defaultSelection,
   groupError,
+  modifierDetails,
   selectedModifiers,
   selectionErrors,
   selectionPrice,
@@ -133,6 +134,31 @@ describe("добавки в шторке", () => {
       { optionId: 21, quantity: 1, label: "Обычное", isDefault: true },
       { optionId: 32, quantity: 1, label: "Ваниль", isDefault: false },
       { optionId: 41, quantity: 2, label: "Эспрессо ×2", isDefault: false },
+    ]);
+  });
+
+  it("состав для корзины: группа, варианты через запятую и надбавка", () => {
+    const selection = new Map([
+      [11, 1],
+      [31, 1],
+      [32, 1],
+      [41, 2],
+    ]);
+    const shotPrice = shot.options[0].priceDelta * 2;
+    expect(modifierDetails(item, selection)).toEqual([
+      { group: size.name, value: "Стандарт", price: 0, isDefault: true },
+      {
+        group: syrup.name,
+        value: "Карамель, Ваниль",
+        price: 400,
+        isDefault: false,
+      },
+      {
+        group: shot.name,
+        value: "Эспрессо ×2",
+        price: shotPrice,
+        isDefault: false,
+      },
     ]);
   });
 });

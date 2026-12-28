@@ -16,7 +16,7 @@ export function PaymentMethodPicker({
         {paymentMethods.map((method) => (
           <label
             key={method.value}
-            className="flex min-h-14 cursor-pointer flex-col justify-center rounded-lg border border-input bg-background px-4 py-2 has-checked:border-copper has-checked:bg-copper/10 has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+            className="relative flex min-h-13 cursor-pointer flex-col justify-center rounded-xl border border-input bg-background px-4 py-1.5 has-checked:border-copper has-checked:bg-copper/10 has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
           >
             <input
               type="radio"

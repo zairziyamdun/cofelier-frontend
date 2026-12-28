@@ -3,42 +3,50 @@
 import { Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import {
-  BADGE_LABELS,
-  type MenuCategory,
-  type MenuItemBadge,
-} from "@/entities/menu-item";
+import type { MenuCategory } from "@/entities/menu-item";
 import { cn } from "@/shared/lib/utils";
 
-const chipClass =
-  "flex min-h-11 shrink-0 items-center rounded-full border px-4 whitespace-nowrap transition-colors";
+function scrollToSection(slug: string) {
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document
+    .getElementById(slug)
+    ?.scrollIntoView({ behavior: calm ? "instant" : "smooth" });
+}
 
-// Одна липкая полоса меню: поиск, подборки по меткам и разделы. Один ряд, а
-// не два — на телефоне каждая строка над меню отнимает место у позиций.
+// Липкая полоса меню: поиск и разделы, один ряд. Подборки — выше, в
+// MenuFilters: здесь они вытесняли разделы за край телефона.
 export function MenuNav({
   top,
-  badges,
-  activeBadge,
-  onBadge,
   categories,
   activeSlug,
   query,
   onQuery,
 }: {
   top: number;
-  badges: MenuItemBadge[];
-  activeBadge: MenuItemBadge | null;
-  onBadge: (badge: MenuItemBadge | null) => void;
   categories: MenuCategory[];
   activeSlug: string | null;
   query: string;
   onQuery: (query: string) => void;
 }) {
   const [searching, setSearching] = useState(query !== "");
-  const rowRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const rowRef = useRef<HTMLElement>(null);
+
+  // Подложка нужна, только когда полоса прилипла: метка стоит прямо над ней.
+  useEffect(() => {
+    const bar = barRef.current;
+    const mark = bar?.previousElementSibling;
+    if (!bar || !mark) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => bar.toggleAttribute("data-stuck", !entry.isIntersecting),
+      { rootMargin: `-${Math.round(top)}px 0px 0px` },
+    );
+    observer.observe(mark);
+    return () => observer.disconnect();
+  }, [top]);
 
   // Активный раздел всегда виден в полосе: прокручиваем саму полосу, не
-  // страницу. У первого раздела полоса в начале — там поиск и подборки.
+  // страницу. У первого раздела полоса — в самом начале.
   const firstSlug = categories[0]?.slug;
   useEffect(() => {
     const row = rowRef.current;
@@ -65,96 +73,84 @@ export function MenuNav({
   }, [activeSlug, firstSlug]);
 
   return (
-    <div
-      style={{ top }}
-      className="sticky z-[5] -mx-4 border-b border-border bg-background/95 px-4 py-2 backdrop-blur"
-    >
-      {searching ? (
-        <div className="flex items-center gap-2">
-          <Search
-            aria-hidden="true"
-            className="size-5 shrink-0 text-muted-foreground"
-          />
-          <input
-            type="search"
-            autoFocus
-            value={query}
-            onChange={(event) => onQuery(event.currentTarget.value)}
-            placeholder="Найти в меню"
-            aria-label="Найти в меню"
-            className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
-          />
-          <button
-            type="button"
-            aria-label="Закрыть поиск"
-            onClick={() => {
-              onQuery("");
-              setSearching(false);
-            }}
-            className="flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-muted"
-          >
-            <X aria-hidden="true" />
-          </button>
-        </div>
-      ) : (
-        <div
-          ref={rowRef}
-          className="flex [scrollbar-width:none] items-center gap-2 overflow-x-auto"
-        >
-          <button
-            type="button"
-            aria-label="Поиск по меню"
-            onClick={() => setSearching(true)}
-            className="flex size-11 shrink-0 items-center justify-center rounded-full border border-border hover:bg-muted"
-          >
-            <Search aria-hidden="true" className="size-5" />
-          </button>
-          {badges.map((badge) => {
-            const pressed = badge === activeBadge;
-            return (
-              <button
-                key={badge}
-                type="button"
-                aria-pressed={pressed}
-                // Повторное касание снимает подборку — отдельная «Всё меню» не нужна.
-                onClick={() => onBadge(pressed ? null : badge)}
-                className={cn(
-                  chipClass,
-                  pressed
-                    ? "border-copper bg-copper text-charcoal"
-                    : "border-border hover:bg-muted",
-                )}
-              >
-                {BADGE_LABELS[badge]}
-              </button>
-            );
-          })}
-          {badges.length > 0 && (
-            <span aria-hidden="true" className="h-6 w-px shrink-0 bg-border" />
-          )}
-          <nav aria-label="Разделы меню" className="contents">
-            {categories.map((category) => {
-              const current = category.slug === activeSlug;
-              return (
-                <a
-                  key={category.id}
-                  href={`#${category.slug}`}
-                  data-slug={category.slug}
-                  aria-current={current ? "location" : undefined}
-                  className={cn(
-                    chipClass,
-                    current
-                      ? "border-foreground/20 bg-muted text-foreground"
-                      : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
-                  )}
-                >
-                  {category.name}
-                </a>
-              );
-            })}
-          </nav>
-        </div>
-      )}
-    </div>
+    <>
+      <div aria-hidden="true" className="h-px" />
+      <div
+        ref={barRef}
+        style={{ top }}
+        className="menu-bar sticky z-[5] -mx-4 px-4 py-2"
+      >
+        {searching ? (
+          <div className="flex items-center gap-2">
+            <Search
+              aria-hidden="true"
+              className="size-5 shrink-0 text-muted-foreground"
+            />
+            <input
+              type="search"
+              autoFocus
+              value={query}
+              onChange={(event) => onQuery(event.currentTarget.value)}
+              placeholder="Найти в меню"
+              aria-label="Найти в меню"
+              className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
+            />
+            <button
+              type="button"
+              aria-label="Закрыть поиск"
+              onClick={() => {
+                onQuery("");
+                setSearching(false);
+              }}
+              className="flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-muted"
+            >
+              <X aria-hidden="true" />
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              aria-label="Поиск по меню"
+              onClick={() => setSearching(true)}
+              className="-ml-3 flex size-11 shrink-0 items-center justify-center rounded-full hover:text-copper"
+            >
+              <Search aria-hidden="true" className="size-5" />
+            </button>
+            <nav
+              ref={rowRef}
+              aria-label="Разделы меню"
+              className="-mr-4 flex [scrollbar-width:none] gap-5 overflow-x-auto row-fade pr-12 md:gap-8"
+            >
+              {categories.map((category) => {
+                const current = category.slug === activeSlug;
+                return (
+                  <a
+                    key={category.id}
+                    href={`#${category.slug}`}
+                    data-slug={category.slug}
+                    // Без записи в историю: Next о ней не знает, и «назад» после
+                    // неё не закрывал бы шторку товара.
+                    onClick={(event) => {
+                      event.preventDefault();
+                      scrollToSection(category.slug);
+                    }}
+                    aria-current={current ? "location" : undefined}
+                    className={cn(
+                      "relative flex min-h-11 shrink-0 items-center whitespace-nowrap transition-colors after:absolute after:inset-x-0 after:bottom-1 after:h-0.5 after:origin-left after:bg-copper after:transition-transform",
+                      current
+                        ? "text-foreground"
+                        : "text-muted-foreground after:scale-x-0 hover:text-foreground",
+                    )}
+                  >
+                    {category.name}
+                  </a>
+                );
+              })}
+            </nav>
+          </div>
+        )}
+      </div>
+    </>
   );
 }

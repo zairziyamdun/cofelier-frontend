@@ -82,7 +82,7 @@ export function TestPaymentForm() {
         <Button
           type="button"
           size="lg"
-          className="min-h-12"
+          className="min-h-12 rounded-full bg-copper text-base text-charcoal hover:bg-copper/85"
           disabled={resolve.isPending}
           onClick={() => finish("confirm")}
         >
