@@ -3,9 +3,6 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
-/* Только если работает JS: без него ждать нечего. */
-@custom-variant scripting (@media (scripting: enabled));
-
 /* Кадр шире, чем выше: 3D сбоку от текста. То же условие — в mount-scene. */
 @custom-variant wide (@media (min-aspect-ratio: 1/1));
 
@@ -311,58 +308,38 @@ body:has([data-studio]) {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* Текст hero скрыт до старта GSAP, чтобы не мигал; если скрипт так и
-   не запустился, через 3 с CSS показывает его сам. */
-@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-  .hero-hidden {
-    visibility: hidden;
-    animation: hero-reveal-fallback 0s 3s forwards;
+/* Вступление hero — в CSS, а не в GSAP: текст появляется вместе с HTML, не
+   ждёт скрипта и не дёргается, пока поток занят сборкой 3D. --hero-step —
+   очередь строки. */
+@utility hero-mask {
+  /* Прячем только то, что ниже строки: сбоку и сверху буквам нужен запас. */
+  clip-path: inset(-0.3em -100vw 0);
+}
+
+@utility hero-rise {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: hero-rise 0.8s calc(var(--hero-step, 0) * 90ms)
+      cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
 }
 
-@keyframes hero-reveal-fallback {
-  to {
-    visibility: visible;
+@utility hero-fade {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: hero-fade 0.6s calc(var(--hero-step, 0) * 90ms) ease-out
+      backwards;
   }
 }
 
-/* Прелоадер главной: страница под ним не листается, а место под полосу
-   прокрутки остаётся — иначе вёрстка дёрнется, когда он уйдёт. */
-@media (scripting: enabled) {
-  html:has([data-preloader="loading"], [data-preloader="full"]) {
-    overflow: hidden;
-    scrollbar-gutter: stable;
-    animation: preloader-unlock 0s 8s forwards;
-  }
-
-  /* Запас на случай, когда скрипт так и не пришёл: текст важнее. */
-  [data-preloader="loading"] {
-    animation: preloader-off 0s 8s forwards;
-  }
-
-  /* Пока скрипт не пришёл, Tab не должен попадать на ссылки под
-     прелоадером; дальше их закрывает lib/cover-page. */
-  body:has([data-preloader="loading"]) :is(a, button) {
-    visibility: hidden;
-    animation: preloader-links 0s 8s forwards;
+@keyframes hero-rise {
+  from {
+    transform: translateY(115%);
   }
 }
 
-@keyframes preloader-off {
-  to {
-    visibility: hidden;
-  }
-}
-
-@keyframes preloader-links {
-  to {
-    visibility: visible;
-  }
-}
-
-@keyframes preloader-unlock {
-  to {
-    overflow: auto;
+@keyframes hero-fade {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
   }
 }
 
@@ -390,61 +367,6 @@ body:has([data-hero]) [data-site-header] {
 
 body:has([data-hero][data-at-top]) [data-site-header]::before {
   opacity: 0;
-}
-
-/* Скелетон текста hero: пока не пришёл JS (медленная сеть, тяжёлая
-   гидрация), на месте строк — мягко пульсирующие полосы. Сам текст скрыт
-   через visibility, а псевдоэлемент показывает себя явно. */
-@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-  [data-hero]:not([data-hero-started]) :is(p, h1).hero-hidden,
-  [data-hero]:not([data-hero-started]) .hero-hidden > [data-magnetic] {
-    position: relative;
-  }
-
-  /* Полосы по ширине текста, а не колонки; текст выровнен влево и не сдвигается. */
-  [data-hero]:not([data-hero-started]) :is(p, h1).hero-hidden {
-    width: fit-content;
-  }
-
-  [data-hero]:not([data-hero-started]) :is(p, h1).hero-hidden::before,
-  [data-hero]:not([data-hero-started]) .hero-hidden > [data-magnetic]::before {
-    position: absolute;
-    inset: 0;
-    visibility: visible;
-    content: "";
-    animation:
-      skeleton-pulse 1.6s ease-in-out infinite,
-      hero-skeleton-off 0s 3s forwards;
-  }
-
-  /* Каждая строка текста — своя полоса: 1lh — высота строки элемента. */
-  [data-hero]:not([data-hero-started]) :is(p, h1).hero-hidden::before {
-    background: repeating-linear-gradient(
-      to bottom,
-      color-mix(in oklab, var(--cream) 9%, transparent) 0 0.72lh,
-      transparent 0.72lh 1lh
-    );
-    background-position-y: 0.14lh;
-    border-radius: 0.5rem;
-  }
-
-  [data-hero]:not([data-hero-started]) .hero-hidden > [data-magnetic]::before {
-    border-radius: 9999px;
-    background: color-mix(in oklab, var(--cream) 9%, transparent);
-  }
-}
-
-@keyframes skeleton-pulse {
-  50% {
-    opacity: 0.45;
-  }
-}
-
-/* Вместе с запасным показом текста через 3 с уходит и скелетон. */
-@keyframes hero-skeleton-off {
-  to {
-    visibility: hidden;
-  }
 }
 
 /* Свечение на месте зерна, пока грузится 3D-сцена. */

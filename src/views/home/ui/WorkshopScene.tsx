@@ -29,7 +29,6 @@ export default function WorkshopScene() {
       warmUp: WARM_UP,
       moment: (progress) => storyMoment(progress, storyLength(wrap)),
       empty: 0,
-      part: "workshop",
       onReady: () => setReady(true),
     });
   }, []);

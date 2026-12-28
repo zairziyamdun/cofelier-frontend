@@ -2,13 +2,12 @@ import { gsap, MOTION_OK, ScrollTrigger, SplitText } from "@/shared/lib/gsap";
 
 import { ROAST_DEGREES, WORKSHOP } from "../config/workshop";
 
-import { markHeroIntroDone } from "./hero-intro";
-import { afterOpened, isHomeOpened } from "./home-loading";
 import { heroPassage, passageLength } from "./hero-passage";
 import { workshopRange } from "./workshop-range";
 
 // Анимации главной. Разметка серверная и размечена data-атрибутами;
-// здесь только поведение. Без JS и при prefers-reduced-motion всё видно сразу.
+// здесь только поведение. Вступление hero — в CSS (globals.css): оно не ждёт JS.
+// Без JS и при prefers-reduced-motion всё видно сразу.
 
 const all = (root: ParentNode, selector: string) =>
   gsap.utils.toArray<HTMLElement>(root.querySelectorAll(selector));
@@ -23,18 +22,12 @@ export function setupHomeMotion(root: HTMLElement) {
     },
     (context) => {
       const { motion, finePointer } = context.conditions as gsap.Conditions;
-      const hero = root.querySelector<HTMLElement>("[data-hero]");
-      if (!motion) {
-        // Без анимаций интро нет — 3D-сцене hero ждать нечего.
-        if (hero) markHeroIntroDone(hero);
-        return;
-      }
+      if (!motion) return;
 
       const cleanWorld = stackWorld(root);
       const cleanPassage = passage(root);
       const cleanWorkshop = workshopStory(root);
       beamFade(root);
-      const cleanIntro = heroIntro(root);
       splitHeadings(root);
       reveals(root);
       cupStory(root);
@@ -42,7 +35,6 @@ export function setupHomeMotion(root: HTMLElement) {
         ? magnetic(root, "[data-magnetic]")
         : undefined;
       return () => {
-        cleanIntro?.();
         cleanWorkshop?.();
         cleanPassage?.();
         cleanWorld();
@@ -52,60 +44,6 @@ export function setupHomeMotion(root: HTMLElement) {
   );
 
   return mm;
-}
-
-// Заголовок собирается по буквам из-под маски, остальное — следом.
-function heroIntro(root: HTMLElement) {
-  const hero = root.querySelector<HTMLElement>("[data-hero]");
-  const title = hero?.querySelector<HTMLElement>("[data-hero-title]");
-  if (!hero || !title) {
-    if (hero) markHeroIntroDone(hero);
-    return;
-  }
-
-  // Скелетон текста (globals.css) уходит, как только интро готово начаться.
-  hero.setAttribute("data-hero-started", "");
-  const fades = all(root, "[data-hero-fade]");
-  gsap.set(fades, { autoAlpha: 0, y: 32 });
-
-  // Под прелоадером заголовок уже разбит, но ждёт, пока экран откроется.
-  let intro: gsap.core.Timeline | undefined;
-  const stopWaiting = afterOpened(() => intro?.play());
-
-  SplitText.create(all(title, "[data-hero-line]"), {
-    type: "lines,words,chars",
-    mask: "lines",
-    autoSplit: true,
-    onSplit(self) {
-      gsap.set(title, { autoAlpha: 1 });
-      // Запас снизу, чтобы маска не срезала хвосты букв.
-      gsap.set(self.masks, { paddingBottom: "0.2em", marginBottom: "-0.2em" });
-      // 3D-сцена стартует после интро: её запуск блокирует поток
-      // на сотни мс, и буквы в это время шли бы рывками.
-      const tl = gsap.timeline({
-        paused: !isHomeOpened(),
-        defaults: { ease: "expo.out" },
-        onComplete: () => {
-          gsap.set(self.masks, { overflow: "visible" });
-          markHeroIntroDone(hero);
-        },
-      });
-      tl.from(self.chars, {
-        yPercent: 120,
-        rotate: 8,
-        duration: 1.3,
-        stagger: 0.03,
-        delay: 0.15,
-      }).to(
-        fades,
-        { autoAlpha: 1, y: 0, duration: 1.1, stagger: 0.12 },
-        "-=0.9",
-      );
-      intro = tl;
-      return tl;
-    },
-  });
-  return stopWaiting;
 }
 
 // Луч общий на всю страницу. К подвалу он слабеет: там мелкий текст.
