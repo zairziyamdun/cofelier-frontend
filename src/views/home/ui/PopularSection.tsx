@@ -7,7 +7,7 @@ import { getQueryClient } from "@/shared/api";
 
 import { POPULAR_FETCH_LIMIT } from "../config/popular";
 
-import { PopularRail } from "./PopularRail";
+import { PopularShowcase } from "./PopularShowcase";
 import { PopularSkeleton } from "./PopularSkeleton";
 
 // Витрина «Любимое гостей»: самые заказываемые напитки из API.
@@ -18,9 +18,11 @@ export function PopularSection() {
       aria-labelledby="popular-title"
       className="relative isolate overflow-x-clip"
     >
-      <Suspense fallback={<PopularSkeleton />}>
-        <PopularData />
-      </Suspense>
+      <div data-passage-next>
+        <Suspense fallback={<PopularSkeleton />}>
+          <PopularData />
+        </Suspense>
+      </div>
     </section>
   );
 }
@@ -34,7 +36,7 @@ async function PopularData() {
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <PopularRail />
+      <PopularShowcase />
     </HydrationBoundary>
   );
 }

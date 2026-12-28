@@ -5,12 +5,13 @@ import { useEffect, useRef, useState } from "react";
 import { MOTION_OK, ScrollTrigger } from "@/shared/lib/gsap";
 import { cn } from "@/shared/lib/utils";
 
-import { BEAN_COUNT, BEAN_MODEL_URL } from "../config/scene";
 import { BeanField } from "../lib/bean-field";
+import { heroPassage } from "../lib/hero-passage";
 
 type NetworkInformation = { saveData?: boolean };
 
-// Холст с зёрнами на всю площадь hero. Чисто декоративный: без WebGL,
+// Холст с зёрнами на всю площадь hero. Лежит между строками заголовка
+// (z-10 у обёртки в BeanSceneLazy): первая за зерном, вторая перед ним. Чисто декоративный: без WebGL,
 // в режиме экономии трафика или при ошибке загрузки hero остаётся без 3D.
 export default function BeanScene({ onReady }: { onReady?: () => void }) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -38,12 +39,14 @@ export default function BeanScene({ onReady }: { onReady?: () => void }) {
     canvas.className = "block size-full";
     wrap.append(canvas);
 
+    // Вертикальный планшет — тот же кадр, что на телефоне: сбоку зерну тесно.
+    const landscape = window.matchMedia("(min-aspect-ratio: 1/1)").matches;
+
     let field: BeanField;
     try {
       field = new BeanField(canvas, {
-        count: wide ? BEAN_COUNT.desktop : BEAN_COUNT.mobile,
-        layout: wide ? "side" : "center",
-        fogColor: getComputedStyle(wrap).getPropertyValue("--charcoal").trim(),
+        layout: wide && landscape ? "side" : "center",
+        fogColor: getComputedStyle(wrap).getPropertyValue("--night").trim(),
       });
     } catch {
       canvas.remove();
@@ -56,10 +59,11 @@ export default function BeanScene({ onReady }: { onReady?: () => void }) {
     resizeObserver.observe(wrap);
     resize();
 
-    // Рисуем, только пока hero на экране и вкладка активна.
+    // Рисуем, только пока hero на экране, проход не закончен и вкладка активна.
     let inView = true;
+    let passed = false;
     const sync = () => {
-      if (inView && !document.hidden) field.start();
+      if (inView && !passed && !document.hidden) field.start();
       else field.stop();
     };
     const viewObserver = new IntersectionObserver(([entry]) => {
@@ -79,16 +83,20 @@ export default function BeanScene({ onReady }: { onReady?: () => void }) {
 
     const trigger = motion
       ? ScrollTrigger.create({
-          trigger: wrap,
-          start: "top top",
-          end: "bottom top",
-          onUpdate: (self) => field.setScroll(self.progress),
+          ...heroPassage(wrap),
+          onUpdate: ({ progress }) => {
+            field.setScroll(progress);
+            passed = progress === 1;
+            // К концу прохода остатки зёрен тают и не заслоняют напитки.
+            canvas.style.opacity = String(Math.min(1, (1 - progress) / 0.15));
+            sync();
+          },
         })
       : undefined;
 
     let cancelled = false;
     field
-      .load(BEAN_MODEL_URL)
+      .load()
       .then(() => {
         if (cancelled) return;
         resize();
@@ -96,7 +104,7 @@ export default function BeanScene({ onReady }: { onReady?: () => void }) {
         setReady(true);
         onReadyRef.current?.();
       })
-      // Сцена — украшение: без модели hero просто остаётся с градиентом.
+      // Сцена — украшение: без неё hero просто остаётся с градиентом.
       .catch(() => undefined);
 
     return () => {
@@ -116,7 +124,7 @@ export default function BeanScene({ onReady }: { onReady?: () => void }) {
       ref={wrapRef}
       aria-hidden="true"
       className={cn(
-        "absolute inset-0 fade-bottom opacity-0 transition-opacity duration-[1600ms] ease-out",
+        "pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-[1600ms] ease-out motion-reduce:fade-bottom",
         ready && "opacity-100",
       )}
     />

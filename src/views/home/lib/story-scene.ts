@@ -97,6 +97,7 @@ export class StoryScene {
   private stream?: InstancedMesh;
   private streamCount = 0;
 
+  private readonly compiling = new Set<Promise<unknown>>();
   private disposed = false;
   private drawn = false;
   private time = 0;
@@ -241,13 +242,11 @@ export class StoryScene {
           material,
           ...collectTextures(material),
         );
-        return this.renderer
-          .compileAsync(stream, this.camera, this.scene)
-          .then(() => {
-            if (this.disposed) return;
-            this.stream = stream;
-            this.scene.add(stream);
-          });
+        return this.compile(stream).then(() => {
+          if (this.disposed) return;
+          this.stream = stream;
+          this.scene.add(stream);
+        });
       })
       .catch(() => undefined);
   }
@@ -259,6 +258,17 @@ export class StoryScene {
     window.removeEventListener("pointermove", this.onPointer);
     window.removeEventListener("scroll", this.requestStill);
     window.removeEventListener("resize", this.requestStill);
+    // Three.js падает, если убрать материалы посреди фоновой компиляции.
+    void Promise.allSettled(this.compiling).then(() => this.release());
+  }
+
+  private compile(object: Object3D) {
+    const job = this.renderer.compileAsync(object, this.camera, this.scene);
+    this.compiling.add(job);
+    return job.finally(() => this.compiling.delete(job));
+  }
+
+  private release() {
     this.scene.traverse((node) => {
       if (!(node instanceof Mesh)) return;
       const material = node.material as MeshStandardMaterial;
@@ -296,9 +306,7 @@ export class StoryScene {
         // Приводим к единичной сфере: дальше размер задаёт место в вёрстке.
         holder.scale.setScalar(1 / sphere.radius);
         // Шейдеры — в фоне, до показа: иначе первый кадр с моделью подвисает.
-        return this.renderer
-          .compileAsync(holder, this.camera, this.scene)
-          .then(() => holder);
+        return this.compile(holder).then(() => holder);
       })
       .then((holder) => {
         if (this.disposed || !holder) return;

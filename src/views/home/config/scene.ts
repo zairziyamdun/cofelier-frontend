@@ -1,11 +1,8 @@
 import type { StoryModel } from "../lib/story-scene";
 
-// Модель зерна: сжата meshopt, текстуры WebP 1K (~200 КБ). Она же летит
-// в hero и пересыпается между шагами «Пути зерна».
+// Модель зерна: сжата meshopt, текстуры WebP 1K (~200 КБ). Зёрна
+// пересыпаются между шагами «Пути зерна»; в hero зерно своё (lib/bean-geometry).
 export const BEAN_MODEL_URL = "/models/coffee-bean.glb";
-
-// Сколько зёрен летит в фоне hero: на телефоне меньше — дешевле для GPU и батареи.
-export const BEAN_COUNT = { desktop: 46, mobile: 16 } as const;
 
 // Предметы общей сцены (lib/story-scene). flow — порядок в пути зерна:
 // между соседними номерами при прокрутке пересыпаются зёрна.
