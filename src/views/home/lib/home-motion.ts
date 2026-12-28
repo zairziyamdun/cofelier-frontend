@@ -1,6 +1,7 @@
 import { gsap, MOTION_OK, ScrollTrigger, SplitText } from "@/shared/lib/gsap";
 
 import { markHeroIntroDone } from "./hero-intro";
+import { heroPassage } from "./hero-passage";
 
 // Анимации главной. Разметка серверная и размечена data-атрибутами;
 // здесь только поведение. Без JS и при prefers-reduced-motion всё видно сразу.
@@ -27,15 +28,21 @@ export function setupHomeMotion(root: HTMLElement) {
         return;
       }
 
-      studioLights(root);
+      const cleanPassage = passage(root);
+      beamFade(root);
       heroIntro(root);
-      heroOutro(root);
       splitHeadings(root);
       journey(root, Boolean(desktop));
       marquee(root);
       reveals(root);
       orderLine(root);
-      return finePointer ? magnetic(root, "[data-magnetic]") : undefined;
+      const cleanMagnetic = finePointer
+        ? magnetic(root, "[data-magnetic]")
+        : undefined;
+      return () => {
+        cleanPassage?.();
+        cleanMagnetic?.();
+      };
     },
   );
 
@@ -56,17 +63,22 @@ function heroIntro(root: HTMLElement) {
   const fades = all(root, "[data-hero-fade]");
   gsap.set(fades, { autoAlpha: 0, y: 32 });
 
-  SplitText.create(title, {
+  SplitText.create(all(title, "[data-hero-line]"), {
     type: "lines,words,chars",
     mask: "lines",
     autoSplit: true,
     onSplit(self) {
       gsap.set(title, { autoAlpha: 1 });
+      // Запас снизу, чтобы маска не срезала хвосты букв.
+      gsap.set(self.masks, { paddingBottom: "0.2em", marginBottom: "-0.2em" });
       // 3D-сцена стартует после интро: её запуск блокирует поток
       // на сотни мс, и буквы в это время шли бы рывками.
       const tl = gsap.timeline({
         defaults: { ease: "expo.out" },
-        onComplete: () => markHeroIntroDone(hero),
+        onComplete: () => {
+          gsap.set(self.masks, { overflow: "visible" });
+          markHeroIntroDone(hero);
+        },
       });
       tl.from(self.chars, {
         yPercent: 120,
@@ -84,61 +96,68 @@ function heroIntro(root: HTMLElement) {
   });
 }
 
-// Свет студии переезжает от секции к секции: фон один на всю страницу,
-// а меняется только то, откуда «светят» два источника.
-function studioLights(root: HTMLElement) {
-  const key = root.querySelector("[data-studio-key]");
-  const fill = root.querySelector("[data-studio-fill]");
-  if (!key || !fill) return;
-
-  // Точки пути — сдвиг от исходного места (hero: свет справа, за зерном).
-  const keyPath = [
-    { x: "-52vw", y: "12vh" },
-    { x: "-8vw", y: "-22vh" },
-    { x: "-58vw", y: "4vh" },
-    { x: "6vw", y: "14vh" },
-    { x: "-28vw", y: "34vh" },
-  ];
-  const fillPath = [
-    { x: "70vw", y: "-50vh" },
-    { x: "20vw", y: "0vh" },
-    { x: "76vw", y: "-30vh" },
-    { x: "10vw", y: "-10vh" },
-    { x: "38vw", y: "-60vh" },
-  ];
-
-  const timeline = gsap.timeline({
-    defaults: { ease: "sine.inOut" },
-    scrollTrigger: {
-      trigger: root,
-      start: "top top",
-      end: "bottom bottom",
-      scrub: 1.2,
-    },
-  });
-  keyPath.forEach((point, index) => {
-    timeline.to(key, { ...point, duration: 1 }, index);
-    timeline.to(fill, { ...fillPath[index], duration: 1 }, index);
-  });
-}
-
-// При уходе hero текст поднимается и гаснет.
-function heroOutro(root: HTMLElement) {
-  const hero = root.querySelector<HTMLElement>("[data-hero]");
-  const content = hero?.querySelector("[data-hero-content]");
-  if (!hero || !content) return;
-
-  gsap.to(content, {
-    yPercent: -18,
-    autoAlpha: 0,
+// Луч общий на всю страницу. После напитков он слабеет: дальше в центре
+// экрана текст, и яркий свет под ним мешал бы читать.
+function beamFade(root: HTMLElement) {
+  const beam = root.querySelector("[data-studio-beam]");
+  const journeySection = root.querySelector("[data-journey]");
+  if (!beam || !journeySection) return;
+  gsap.to(beam, {
+    opacity: 0.45,
     ease: "none",
     scrollTrigger: {
-      trigger: hero,
-      start: "top top",
-      end: "bottom top",
+      trigger: journeySection,
+      start: "top bottom",
+      end: "top top",
       scrub: true,
     },
   });
+}
+
+// Первый экран и напитки лежат стопкой: пока камера входит в борозду
+// (lib/bean-field), текст hero уходит, а напитки проступают в раскрытой щели.
+function passage(root: HTMLElement) {
+  const stack = root.querySelector<HTMLElement>("[data-passage]");
+  const next = stack?.querySelector<HTMLElement>("[data-passage-next]");
+  if (!stack || !next) return;
+
+  stack.dataset.passage = "stacked";
+  const range = heroPassage(stack);
+  gsap
+    .timeline({
+      defaults: { ease: "none" },
+      scrollTrigger: {
+        ...range,
+        scrub: true,
+        onUpdate: ({ progress }) =>
+          stack.toggleAttribute("data-arrived", progress > 0.75),
+      },
+    })
+    .to(
+      all(stack, "[data-hero-exit]"),
+      { y: "-9svh", autoAlpha: 0, duration: 0.3, stagger: 0.03 },
+      0.02,
+    )
+    .fromTo(next, { opacity: 0 }, { opacity: 1, duration: 0.06 }, 0.4)
+    .fromTo(
+      next,
+      { scale: 0.8 },
+      { scale: 1, duration: 0.6, ease: "power2.out" },
+      0.4,
+    );
+
+  // С клавиатуры в напитки можно попасть раньше прокрутки — подвозим экран.
+  const onFocus = () => {
+    if (stack.hasAttribute("data-arrived")) return;
+    const top = stack.getBoundingClientRect().top + window.scrollY;
+    window.scrollTo({ top: top + stack.offsetHeight - next.offsetHeight });
+  };
+  next.addEventListener("focusin", onFocus);
+  return () => {
+    next.removeEventListener("focusin", onFocus);
+    stack.dataset.passage = "";
+    stack.removeAttribute("data-arrived");
+  };
 }
 
 // Заголовки секций выезжают построчно из-под маски при появлении.

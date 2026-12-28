@@ -11,8 +11,11 @@ import { VisitSection } from "./VisitSection";
 export function HomePage() {
   return (
     <HomeMotion>
-      <HeroSection />
-      <PopularSection />
+      {/* Два первых экрана — один кадр: зерно раскрывается, внутри напитки. */}
+      <div data-passage>
+        <HeroSection />
+        <PopularSection />
+      </div>
       <JourneySection />
       <OriginsMarquee />
       <AdvantagesSection />

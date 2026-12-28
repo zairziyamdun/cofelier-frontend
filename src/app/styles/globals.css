@@ -9,6 +9,10 @@
   --charcoal: #1c1a18;
   --cream: #ede6da;
   --copper: #b87333;
+  /* Тени первого экрана: от почти чёрного до обжаренного зерна. */
+  --night: #0f0c0a;
+  --roasted: #35281f;
+  --coffee: #795035;
 
   --background: var(--cream);
   --foreground: var(--charcoal);
@@ -44,7 +48,13 @@
   --sidebar-ring: var(--copper);
 }
 
-.dark {
+/* Шапка главной лежит поверх тёмной сцены и берёт те же цвета. */
+.dark,
+body:has([data-hero]) [data-site-header] {
+  /* На тёмном медь светлее: карамель читается, а не проваливается. */
+  --copper: #bb8045;
+  --charcoal: #1c1915;
+  --cream: #efe6d6;
   --background: var(--charcoal);
   --foreground: var(--cream);
   --card: #262320;
@@ -82,6 +92,7 @@
   --color-charcoal: var(--charcoal);
   --color-cream: var(--cream);
   --color-copper: var(--copper);
+  --color-night: var(--night);
 
   --font-sans: var(--font-manrope);
   --font-heading: var(--font-playfair);
@@ -127,52 +138,6 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Главная — одна студия: два «софтбокса» на общем фоне двигаются при
-   прокрутке (lib/home-motion), поэтому у секций нет своих фонов и швов. */
-@utility studio-key {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 110vmax;
-  height: 110vmax;
-  margin: -55vmax 0 0 -55vmax;
-  translate: 28vw -6vh;
-  /* Свой слой: градиент рисуется один раз, при прокрутке только сдвигается. */
-  will-change: transform;
-  border-radius: 9999px;
-  background: radial-gradient(
-    closest-side,
-    color-mix(in oklab, var(--copper) 34%, transparent),
-    color-mix(in oklab, var(--copper) 9%, transparent) 50%,
-    transparent
-  );
-}
-
-@utility studio-fill {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 90vmax;
-  height: 90vmax;
-  margin: -45vmax 0 0 -45vmax;
-  translate: -38vw 34vh;
-  will-change: transform;
-  border-radius: 9999px;
-  background: radial-gradient(
-    closest-side,
-    color-mix(in oklab, var(--cream) 7%, transparent),
-    transparent
-  );
-}
-
-@utility studio-vignette {
-  background: radial-gradient(
-    ellipse at center,
-    transparent 45%,
-    rgb(0 0 0 / 38%) 100%
-  );
-}
-
 @utility model-spot {
   background: radial-gradient(
     closest-side,
@@ -182,9 +147,102 @@
   );
 }
 
+/* Главная — один тёмный мир: чёрное слева и снизу, чтобы свет справа
+   был виден как свет, а не как коричневый туман. */
+@utility studio-dark {
+  background:
+    radial-gradient(
+      ellipse 46% 58% at 72% 60%,
+      color-mix(in oklab, var(--roasted) 78%, transparent),
+      transparent
+    ),
+    var(--night);
+}
+
+/* Проход сквозь зерно: первый экран и напитки лежат стопкой и прилипают
+   к экрану на длину --passage. Включает lib/home-motion; без него или при
+   reduced motion это две обычные секции друг под другом. */
+[data-passage="stacked"] {
+  --passage: 75svh;
+
+  display: grid;
+
+  @media (width >= 48rem) {
+    --passage: 95svh;
+  }
+
+  > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+
+  > [data-hero] {
+    z-index: 10;
+    pointer-events: none;
+
+    a {
+      pointer-events: auto;
+    }
+  }
+
+  [data-passage-next] {
+    position: sticky;
+    top: 0;
+    transform-origin: 60% 60%;
+  }
+
+  &:not([data-arrived]) [data-passage-next] {
+    pointer-events: none;
+  }
+
+  /* Прилипшему кадру нужен запас прокрутки внутри секции. */
+  > [data-popular]::after {
+    display: block;
+    height: var(--passage);
+    content: "";
+  }
+}
+
+/* Направленный луч из правого верхнего угла — тот же свет, что в 3D-сцене. */
+@utility light-beam {
+  /* Размытие на обёртке, форма — внутри: иначе обрезка вернёт резкий край. */
+  filter: blur(34px);
+
+  &::before,
+  &::after {
+    position: absolute;
+    inset: -12%;
+    content: "";
+    background: radial-gradient(
+      ellipse 75% 95% at 100% 0%,
+      color-mix(in oklab, var(--copper) 62%, transparent),
+      color-mix(in oklab, var(--coffee) 34%, transparent) 45%,
+      transparent
+    );
+    clip-path: polygon(88% 0, 100% 0, 100% 16%, 48% 100%, 22% 100%);
+  }
+
+  &::after {
+    opacity: 0.7;
+    clip-path: polygon(93% 0, 100% 0, 100% 6%, 44% 82%, 36% 82%);
+  }
+}
+
 /* Край слоя растворяется, а не обрезается — стык с соседней секцией не виден. */
 @utility fade-bottom {
   mask-image: linear-gradient(to bottom, black 72%, transparent);
+}
+
+/* Отражение напитка в тёмной стойке: перевёрнуто и быстро тает. */
+@utility drink-reflection {
+  transform: scaleY(-1);
+  opacity: 0.28;
+  mask-image: linear-gradient(to top, black, transparent 34%);
+}
+
+/* Обычное фото, не вырезанное: края тают в темноте вместо рамки. */
+@utility photo-melt {
+  mask-image: radial-gradient(closest-side, black 55%, transparent);
 }
 
 /* Плёночное зерно поверх фона-студии — атмосфера без картинок. */
@@ -213,6 +271,32 @@
   to {
     visibility: visible;
   }
+}
+
+/* Шапка главной: вверху страницы прозрачная, дальше — с тёмной подложкой. */
+body:has([data-hero]) [data-site-header] {
+  color: var(--foreground);
+  border-color: transparent;
+  background: transparent;
+
+  /* Вместо полосы с краем — темнота, которая тает вниз. */
+  &::before {
+    position: absolute;
+    inset: 0 0 -1.75rem;
+    z-index: -1;
+    pointer-events: none;
+    content: "";
+    background: linear-gradient(
+      to bottom,
+      color-mix(in oklab, var(--night) 96%, transparent) 62%,
+      transparent
+    );
+    transition: opacity 0.4s;
+  }
+}
+
+body:has([data-hero][data-at-top]) [data-site-header]::before {
+  opacity: 0;
 }
 
 /* Скелетон текста hero: пока не пришёл JS (медленная сеть, тяжёлая
@@ -275,26 +359,6 @@
   50% {
     opacity: 0.55;
     transform: scale(0.94);
-  }
-}
-
-/* Полоса на активной карточке витрины: время до смены напитка. */
-@keyframes popular-progress {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
-
-/* Бегущая полоска в подсказке «Листайте». */
-@keyframes scroll-cue {
-  0% {
-    transform: translateY(-100%);
-  }
-  100% {
-    transform: translateY(200%);
   }
 }
 

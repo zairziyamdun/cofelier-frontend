@@ -15,6 +15,7 @@ type NetworkInformation = { saveData?: boolean };
 export function HomeMotion({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
 
   useGSAP(
     () => {
@@ -22,6 +23,19 @@ export function HomeMotion({ children }: { children: ReactNode }) {
     },
     { scope: ref },
   );
+
+  // Шапка прозрачна, только пока страница в самом верху: дальше под ней
+  // едет текст, и пункты меню перестали бы читаться.
+  useEffect(() => {
+    const hero = ref.current?.querySelector("[data-hero]");
+    const top = topRef.current;
+    if (!hero || !top) return;
+    const observer = new IntersectionObserver(([entry]) =>
+      hero.toggleAttribute("data-at-top", entry.isIntersecting),
+    );
+    observer.observe(top);
+    return () => observer.disconnect();
+  }, []);
 
   // Общая 3D-сцена: Three.js грузится отдельным чанком, когда поток свободен.
   useEffect(() => {
@@ -91,16 +105,16 @@ export function HomeMotion({ children }: { children: ReactNode }) {
     // dark: вся главная — одна тёмная студия, токены shadcn берутся тёмные.
     <main
       ref={ref}
-      className="dark relative isolate flex-1 bg-background text-foreground"
+      className="dark relative isolate -mt-[calc(6.5rem+1px)] flex-1 bg-background text-foreground sm:-mt-[calc(4rem+1px)]"
     >
-      {/* Общий фон-студия: прилипает к экрану, секции над ним прозрачные. */}
+      {/* Общий фон: темнота и один луч на всю страницу. Прилипает к экрану,
+          секции над ним прозрачные — между ними нет швов. */}
       <div
         aria-hidden="true"
         className="pointer-events-none sticky top-0 -z-10 -mb-[100lvh] h-lvh overflow-hidden"
       >
-        <div data-studio-key className="studio-key" />
-        <div data-studio-fill className="studio-fill" />
-        <div className="absolute inset-0 studio-vignette" />
+        <div className="absolute inset-0 studio-dark" />
+        <div data-studio-beam className="light-beam absolute inset-0" />
         <div className="absolute inset-0 grain" />
       </div>
       {/* Слой 3D-сцены: поверх секций, чтобы зёрна летели между карточками;
@@ -109,6 +123,11 @@ export function HomeMotion({ children }: { children: ReactNode }) {
         ref={stageRef}
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 z-10"
+      />
+      <div
+        ref={topRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 h-6 w-px"
       />
       {children}
     </main>

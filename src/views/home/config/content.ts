@@ -8,14 +8,12 @@ export const hero = {
   lead: "Обжариваем зерно небольшими партиями и варим так, как нравится именно вам. Закажите заранее — заберёте без очереди.",
   primaryCta: { href: "/menu", label: "Смотреть меню" },
   secondaryCta: { href: "/contacts", label: "Как нас найти" },
-  scrollHint: "Листайте",
 } as const;
 
 // Витрина «Любимое гостей»: напитки приходят из API по числу заказов.
 export const popular = {
   eyebrow: "Любимое гостей",
-  title: "Чаще всего заказывают",
-  railLabel: "Популярные напитки",
+  listLabel: "Популярные напитки",
   menuCta: { href: "/menu", label: "Всё меню" },
   errorText: "Витрина сейчас не загрузилась — всё меню по-прежнему открыто.",
 } as const;

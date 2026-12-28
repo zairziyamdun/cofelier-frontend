@@ -44,7 +44,11 @@ export function BeanSceneLazy() {
       >
         <div className="size-full rounded-full bg-radial from-copper/25 via-copper/5 to-transparent to-70% motion-safe:animate-[bean-skeleton_2.4s_ease-in-out_infinite]" />
       </div>
-      {start && <BeanScene onReady={() => setReady(true)} />}
+      {start && (
+        <div className="absolute inset-0 z-10">
+          <BeanScene onReady={() => setReady(true)} />
+        </div>
+      )}
     </>
   );
 }
