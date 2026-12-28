@@ -370,6 +370,7 @@ src/entities/menu-item/
 | Название, слоган, пометка «учебный проект», адрес, телефон, почта, Instagram, часы, координаты карты | `src/shared/config/site.ts` (`site`) |
 | Пункты меню шапки и подвала | `src/shared/config/site.ts` (`navigation`) |
 | Тексты главной | `src/views/home/config/content.ts` |
+| Карточка ссылки в соцсетях: картинка 1200×630 (кадр первого экрана) и подпись к ней | `app/opengraph-image.jpg`, `app/opengraph-image.alt.txt`; остальные теги — `metadata` в `app/layout.tsx` |
 | Тексты «О нас» | `src/views/about/config/content.ts` |
 | Меню и цены | бэкенд, `prisma/seed.ts` |
 
