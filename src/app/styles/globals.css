@@ -138,15 +138,6 @@ body:has([data-hero]) [data-site-header] {
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-@utility model-spot {
-  background: radial-gradient(
-    closest-side,
-    color-mix(in oklab, var(--cream) 16%, transparent),
-    color-mix(in oklab, var(--copper) 8%, transparent) 55%,
-    transparent
-  );
-}
-
 /* Главная — один тёмный мир: чёрное слева и снизу, чтобы свет справа
    был виден как свет, а не как коричневый туман. */
 @utility studio-dark {
@@ -159,29 +150,48 @@ body:has([data-hero]) [data-site-header] {
     var(--night);
 }
 
-/* Проход сквозь зерно: первый экран и напитки лежат стопкой и прилипают
-   к экрану на длину --passage. Включает lib/home-motion; без него или при
-   reduced motion это две обычные секции друг под другом. */
-[data-passage="stacked"] {
-  --passage: 75svh;
-
-  display: grid;
+/* Первые три сцены лежат стопкой и прилипают к экрану. Длины — в сотых
+   высоты экрана: --passage — проход сквозь зерно, --exit — пока напитки
+   уходят под сыплющимся зерном, --workshop — вся «Мастерская». Включает
+   lib/home-motion; без него или при reduced motion это обычные секции. */
+[data-world="stacked"] {
+  --passage: 75;
+  --exit: 45;
+  --workshop: 270;
 
   @media (width >= 48rem) {
-    --passage: 95svh;
+    --passage: 95;
+    --exit: 55;
+    --workshop: 330;
   }
 
-  > * {
-    grid-area: 1 / 1;
-    min-width: 0;
+  /* Напитки не влезли в экран: их долистывают, а не держат на месте. */
+  &[data-tall-drinks] {
+    --exit: 0;
   }
 
-  > [data-hero] {
-    z-index: 10;
-    pointer-events: none;
+  [data-passage] {
+    display: grid;
 
-    a {
-      pointer-events: auto;
+    > * {
+      grid-area: 1 / 1;
+      min-width: 0;
+    }
+
+    > [data-hero] {
+      z-index: 10;
+      pointer-events: none;
+
+      a {
+        pointer-events: auto;
+      }
+    }
+
+    /* Прилипшему кадру нужен запас прокрутки внутри секции. */
+    > [data-popular]::after {
+      display: block;
+      height: calc((var(--passage) + var(--exit)) * 1svh);
+      content: "";
     }
   }
 
@@ -191,15 +201,28 @@ body:has([data-hero]) [data-site-header] {
     transform-origin: 60% 60%;
   }
 
-  &:not([data-arrived]) [data-passage-next] {
+  [data-passage]:not([data-arrived]) [data-passage-next],
+  &[data-drinks-gone] [data-passage-next] {
     pointer-events: none;
   }
 
-  /* Прилипшему кадру нужен запас прокрутки внутри секции. */
-  > [data-popular]::after {
-    display: block;
-    height: var(--passage);
-    content: "";
+  [data-workshop] {
+    z-index: 10;
+    height: calc((100 + var(--workshop)) * 1svh);
+    margin-top: calc((100 + var(--exit)) * -1svh);
+  }
+
+  [data-workshop-stage] {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    overflow: clip;
+  }
+
+  [data-beat] {
+    position: absolute;
+    inset: 0;
+    min-height: 0;
   }
 }
 
@@ -245,17 +268,16 @@ body:has([data-hero]) [data-site-header] {
   mask-image: radial-gradient(closest-side, black 55%, transparent);
 }
 
+/* Низ сцены тает: струя помола уходит в темноту, а не режется краем. */
+@utility workshop-fade {
+  mask-image: linear-gradient(to bottom, black 84%, transparent);
+}
+
 /* Плёночное зерно поверх фона-студии — атмосфера без картинок. */
 @utility grain {
   opacity: 0.08;
   mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
-/* Контурная цифра: медная обводка без заливки. */
-@utility text-outline {
-  color: transparent;
-  -webkit-text-stroke: 1px color-mix(in oklab, var(--copper) 45%, transparent);
 }
 
 /* Текст hero скрыт до старта GSAP, чтобы не мигал; если скрипт так и

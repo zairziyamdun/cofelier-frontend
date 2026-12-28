@@ -1,11 +1,9 @@
-import { AdvantagesSection } from "./AdvantagesSection";
 import { HeroSection } from "./HeroSection";
 import { HomeMotion } from "./HomeMotion";
-import { JourneySection } from "./JourneySection";
 import { OrderSection } from "./OrderSection";
-import { OriginsMarquee } from "./OriginsMarquee";
 import { PopularSection } from "./PopularSection";
 import { VisitSection } from "./VisitSection";
+import { WorkshopSection } from "./WorkshopSection";
 
 // Секции — серверные компоненты; анимации подключает HomeMotion.
 export function HomePage() {
@@ -16,9 +14,7 @@ export function HomePage() {
         <HeroSection />
         <PopularSection />
       </div>
-      <JourneySection />
-      <OriginsMarquee />
-      <AdvantagesSection />
+      <WorkshopSection />
       <OrderSection />
       <VisitSection />
     </HomeMotion>

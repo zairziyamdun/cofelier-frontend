@@ -80,6 +80,11 @@ export class FocusLayer {
     private readonly spread: number,
   ) {}
 
+  /** Текстура, в которую рисуется план: под неё готовят шейдеры. */
+  get target() {
+    return this.targets[0];
+  }
+
   resize(aspect: number) {
     for (const target of this.targets)
       target.setSize(
