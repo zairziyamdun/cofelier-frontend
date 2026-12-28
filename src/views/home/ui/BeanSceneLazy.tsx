@@ -5,11 +5,11 @@ import { useEffect, useRef, useState } from "react";
 
 import { cn } from "@/shared/lib/utils";
 
-import { afterHeroIntro } from "../lib/hero-intro";
+import { markHeroSceneReady } from "../lib/hero-scene";
 import { whenIdle } from "../lib/when-idle";
 
-// Three.js (~150 КБ gzip) грузится отдельным чанком только в браузере
-// и только после интро hero: текст анимируется, не делясь потоком с 3D.
+// Three.js (~150 КБ gzip) грузится отдельным чанком только в браузере. Текст
+// hero его не ждёт: он анимируется в CSS, и сборка сцены его не тормозит.
 const BeanScene = dynamic(() => import("./BeanScene"), { ssr: false });
 
 export function BeanSceneLazy() {
@@ -18,22 +18,19 @@ export function BeanSceneLazy() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const hero = ref.current?.closest<HTMLElement>("[data-hero]");
-    if (!hero) return;
-    let cancelIdle: (() => void) | undefined;
-    const cancelWait = afterHeroIntro(hero, () => {
-      cancelIdle = whenIdle(() => setStart(true), 500);
-    });
-    return () => {
-      cancelWait();
-      cancelIdle?.();
-    };
+    return whenIdle(() => setStart(true), 200);
   }, []);
+
+  const onReady = () => {
+    setReady(true);
+    const hero = ref.current?.closest<HTMLElement>("[data-hero]");
+    if (hero) markHeroSceneReady(hero);
+  };
 
   return (
     <>
       {/* Скелетон зерна: мягкое медное свечение там, где оно появится,
-          пока сцена ждёт конца интро и грузит модель. */}
+          пока сцена грузится и собирается. */}
       <div
         ref={ref}
         aria-hidden="true"
@@ -46,7 +43,7 @@ export function BeanSceneLazy() {
       </div>
       {start && (
         <div className="absolute inset-0 z-10">
-          <BeanScene onReady={() => setReady(true)} />
+          <BeanScene onReady={onReady} />
         </div>
       )}
     </>

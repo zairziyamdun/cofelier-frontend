@@ -1,10 +1,13 @@
 import { gsap, MOTION_OK, ScrollTrigger, SplitText } from "@/shared/lib/gsap";
 
-import { markHeroIntroDone } from "./hero-intro";
-import { heroPassage } from "./hero-passage";
+import { ROAST_DEGREES, WORKSHOP } from "../config/workshop";
+
+import { heroPassage, passageLength } from "./hero-passage";
+import { workshopRange } from "./workshop-range";
 
 // Анимации главной. Разметка серверная и размечена data-атрибутами;
-// здесь только поведение. Без JS и при prefers-reduced-motion всё видно сразу.
+// здесь только поведение. Вступление hero — в CSS (globals.css): оно не ждёт JS.
+// Без JS и при prefers-reduced-motion всё видно сразу.
 
 const all = (root: ParentNode, selector: string) =>
   gsap.utils.toArray<HTMLElement>(root.querySelectorAll(selector));
@@ -15,32 +18,26 @@ export function setupHomeMotion(root: HTMLElement) {
   mm.add(
     {
       motion: MOTION_OK,
-      desktop: "(min-width: 768px)",
       finePointer: "(hover: hover) and (pointer: fine)",
     },
     (context) => {
-      const { motion, desktop, finePointer } =
-        context.conditions as gsap.Conditions;
-      const hero = root.querySelector<HTMLElement>("[data-hero]");
-      if (!motion) {
-        // Без анимаций интро нет — 3D-сцене hero ждать нечего.
-        if (hero) markHeroIntroDone(hero);
-        return;
-      }
+      const { motion, finePointer } = context.conditions as gsap.Conditions;
+      if (!motion) return;
 
+      const cleanWorld = stackWorld(root);
       const cleanPassage = passage(root);
+      const cleanWorkshop = workshopStory(root);
       beamFade(root);
-      heroIntro(root);
       splitHeadings(root);
-      journey(root, Boolean(desktop));
-      marquee(root);
       reveals(root);
-      orderLine(root);
+      cupStory(root);
       const cleanMagnetic = finePointer
         ? magnetic(root, "[data-magnetic]")
         : undefined;
       return () => {
+        cleanWorkshop?.();
         cleanPassage?.();
+        cleanWorld();
         cleanMagnetic?.();
       };
     },
@@ -49,69 +46,42 @@ export function setupHomeMotion(root: HTMLElement) {
   return mm;
 }
 
-// Заголовок собирается по буквам из-под маски, остальное — следом.
-function heroIntro(root: HTMLElement) {
-  const hero = root.querySelector<HTMLElement>("[data-hero]");
-  const title = hero?.querySelector<HTMLElement>("[data-hero-title]");
-  if (!hero || !title) {
-    if (hero) markHeroIntroDone(hero);
-    return;
-  }
-
-  // Скелетон текста (globals.css) уходит, как только интро готово начаться.
-  hero.setAttribute("data-hero-started", "");
-  const fades = all(root, "[data-hero-fade]");
-  gsap.set(fades, { autoAlpha: 0, y: 32 });
-
-  SplitText.create(all(title, "[data-hero-line]"), {
-    type: "lines,words,chars",
-    mask: "lines",
-    autoSplit: true,
-    onSplit(self) {
-      gsap.set(title, { autoAlpha: 1 });
-      // Запас снизу, чтобы маска не срезала хвосты букв.
-      gsap.set(self.masks, { paddingBottom: "0.2em", marginBottom: "-0.2em" });
-      // 3D-сцена стартует после интро: её запуск блокирует поток
-      // на сотни мс, и буквы в это время шли бы рывками.
-      const tl = gsap.timeline({
-        defaults: { ease: "expo.out" },
-        onComplete: () => {
-          gsap.set(self.masks, { overflow: "visible" });
-          markHeroIntroDone(hero);
-        },
-      });
-      tl.from(self.chars, {
-        yPercent: 120,
-        rotate: 8,
-        duration: 1.3,
-        stagger: 0.03,
-        delay: 0.15,
-      }).to(
-        fades,
-        { autoAlpha: 1, y: 0, duration: 1.1, stagger: 0.12 },
-        "-=0.9",
-      );
-      return tl;
+// Луч общий на всю страницу. К подвалу он слабеет: там мелкий текст.
+function beamFade(root: HTMLElement) {
+  const beam = root.querySelector("[data-studio-beam]");
+  const workshop = root.querySelector("[data-workshop]");
+  if (!beam || !workshop) return;
+  gsap.to(beam, {
+    opacity: 0.35,
+    ease: "none",
+    scrollTrigger: {
+      trigger: workshop,
+      start: "bottom bottom",
+      end: "bottom top",
+      scrub: true,
     },
   });
 }
 
-// Луч общий на всю страницу. После напитков он слабеет: дальше в центре
-// экрана текст, и яркий свет под ним мешал бы читать.
-function beamFade(root: HTMLElement) {
-  const beam = root.querySelector("[data-studio-beam]");
-  const journeySection = root.querySelector("[data-journey]");
-  if (!beam || !journeySection) return;
-  gsap.to(beam, {
-    opacity: 0.45,
-    ease: "none",
-    scrollTrigger: {
-      trigger: journeySection,
-      start: "top bottom",
-      end: "top top",
-      scrub: true,
-    },
-  });
+// Первые три сцены лежат стопкой и прилипают к экрану (globals.css). Если
+// напитки выше экрана (маленький телефон), их сначала дают долистать.
+function stackWorld(root: HTMLElement) {
+  root.dataset.world = "stacked";
+  const drinks = root.querySelector<HTMLElement>("[data-passage-next]");
+  const measure = () => {
+    const tall = !!drinks && drinks.offsetHeight > window.innerHeight + 8;
+    if (tall === root.hasAttribute("data-tall-drinks")) return;
+    root.toggleAttribute("data-tall-drinks", tall);
+    ScrollTrigger.refresh();
+  };
+  measure();
+  const observer = new ResizeObserver(measure);
+  if (drinks) observer.observe(drinks);
+  return () => {
+    observer.disconnect();
+    delete root.dataset.world;
+    root.removeAttribute("data-tall-drinks");
+  };
 }
 
 // Первый экран и напитки лежат стопкой: пока камера входит в борозду
@@ -121,7 +91,6 @@ function passage(root: HTMLElement) {
   const next = stack?.querySelector<HTMLElement>("[data-passage-next]");
   if (!stack || !next) return;
 
-  stack.dataset.passage = "stacked";
   const range = heroPassage(stack);
   gsap
     .timeline({
@@ -146,16 +115,18 @@ function passage(root: HTMLElement) {
       0.4,
     );
 
-  // С клавиатуры в напитки можно попасть раньше прокрутки — подвозим экран.
+  // С клавиатуры в напитки можно попасть мимо прокрутки — подвозим экран.
   const onFocus = () => {
-    if (stack.hasAttribute("data-arrived")) return;
+    const visible =
+      stack.hasAttribute("data-arrived") &&
+      !root.hasAttribute("data-drinks-gone");
+    if (visible) return;
     const top = stack.getBoundingClientRect().top + window.scrollY;
-    window.scrollTo({ top: top + stack.offsetHeight - next.offsetHeight });
+    window.scrollTo({ top: top + passageLength(stack) });
   };
   next.addEventListener("focusin", onFocus);
   return () => {
     next.removeEventListener("focusin", onFocus);
-    stack.dataset.passage = "";
     stack.removeAttribute("data-arrived");
   };
 }
@@ -167,138 +138,90 @@ function splitHeadings(root: HTMLElement) {
       type: "lines",
       mask: "lines",
       autoSplit: true,
-      onSplit: (self) =>
-        gsap.from(self.lines, {
-          yPercent: 110,
+      onSplit: (self) => {
+        // Запас снизу, чтобы маска не срезала хвосты букв.
+        gsap.set(self.masks, {
+          paddingBottom: "0.2em",
+          marginBottom: "-0.2em",
+        });
+        return gsap.from(self.lines, {
+          yPercent: 130,
           duration: 1.2,
           stagger: 0.12,
           ease: "expo.out",
           scrollTrigger: { trigger: heading, start: "top 88%", once: true },
-        }),
+        });
+      },
     });
   }
 }
 
-// На широком экране секция закрепляется, а шаги едут горизонтально;
-// на телефоне — обычная вертикальная лента с появлением карточек.
-function journey(root: HTMLElement, desktop: boolean) {
-  const section = root.querySelector<HTMLElement>("[data-journey]");
-  const track = section?.querySelector<HTMLElement>("[data-journey-track]");
-  if (!section || !track) return;
-  const panels = all(track, "[data-journey-panel]");
+// «Мастерская» ложится поверх напитков: они уходят в темноту за сыплющимся
+// зерном, дальше шаги сменяют друг друга вместе с 3D (lib/workshop-field).
+function workshopStory(root: HTMLElement) {
+  const section = root.querySelector<HTMLElement>("[data-workshop]");
+  const drinks = root.querySelector<HTMLElement>("[data-popular]");
+  if (!section || !drinks) return;
 
-  if (!desktop) {
-    for (const panel of panels) {
-      // Карточку с моделью не двигаем: 3D-предмет едет вместе со слотом
-      // и при быстрой прокрутке дёргался бы; появляется только текст.
-      const body = panel.querySelectorAll("[data-journey-body] > *");
-      gsap.from(body.length ? body : panel, {
-        y: 64,
-        autoAlpha: 0,
-        duration: 1,
-        stagger: 0.08,
-        ease: "expo.out",
-        scrollTrigger: { trigger: panel, start: "top 85%", once: true },
-      });
-    }
-    return;
-  }
-
-  const distance = () => track.scrollWidth - section.clientWidth;
-  const scroll = gsap.to(track, {
-    x: () => -distance(),
-    ease: "none",
+  const degrees = section.querySelector<HTMLElement>("[data-roast-degrees]");
+  const [from, to] = ROAST_DEGREES;
+  const timeline = gsap.timeline({
+    defaults: { ease: "none" },
     scrollTrigger: {
-      trigger: section,
-      start: "top top",
-      end: () => `+=${distance()}`,
-      pin: true,
-      scrub: 1,
-      // Упреждение ≈ скорость × 13 мс, около кадра: при 1 (≈ 45 мс) секция
-      // на быстрой прокрутке закреплялась на 150+ px раньше и прыгала вверх.
-      anticipatePin: 0.3,
-      invalidateOnRefresh: true,
+      ...workshopRange(section, "workshop"),
+      scrub: true,
+      onUpdate: ({ progress }) => {
+        root.toggleAttribute("data-drinks-gone", progress > WORKSHOP.leave[1]);
+        if (!degrees) return;
+        const heat = gsap.utils.clamp(
+          0,
+          1,
+          gsap.utils.normalize(...WORKSHOP.roast, progress),
+        );
+        degrees.textContent = String(Math.round(from + (to - from) * heat));
+      },
     },
   });
 
-  const progress = section.querySelector("[data-journey-progress]");
-  if (!progress) return;
-  gsap.fromTo(
-    progress,
-    { scaleX: 0 },
-    {
-      scaleX: 1,
-      ease: "none",
-      scrollTrigger: {
-        trigger: section,
-        start: "top top",
-        end: () => `+=${distance()}`,
-        scrub: true,
-        invalidateOnRefresh: true,
-      },
-    },
+  const [leave, gone] = WORKSHOP.leave;
+  timeline.fromTo(
+    drinks,
+    { opacity: 1 },
+    { opacity: 0, duration: gone - leave },
+    leave,
   );
-
-  // Внутри панели крупная цифра и иконка движутся медленнее текста — параллакс.
-  for (const panel of panels) {
-    const inside = { trigger: panel, containerAnimation: scroll, scrub: true };
-    const num = panel.querySelector("[data-journey-num]");
-    if (num) {
-      gsap.fromTo(
-        num,
-        { xPercent: 60 },
-        {
-          xPercent: -30,
-          ease: "none",
-          scrollTrigger: { ...inside, start: "left right", end: "right left" },
-        },
-      );
-    }
-    const body = panel.querySelectorAll("[data-journey-body] > *");
-    if (!body.length) continue;
-    gsap.from(body, {
-      y: 40,
-      autoAlpha: 0,
-      stagger: 0.08,
-      ease: "power2.out",
-      scrollTrigger: { ...inside, start: "left 85%", end: "left 45%" },
-    });
-  }
-}
-
-// Бегущая строка: бесконечный цикл, ускоряется от скорости прокрутки.
-function marquee(root: HTMLElement) {
-  for (const band of all(root, "[data-marquee]")) {
-    const row = band.querySelector<HTMLElement>("[data-marquee-row]");
-    if (!row) continue;
-
-    const loop = gsap.to(row, {
-      xPercent: -50,
-      ease: "none",
-      duration: 36,
-      repeat: -1,
-    });
-    const settle = gsap.quickTo(loop, "timeScale", {
-      duration: 0.9,
-      ease: "power3.out",
-    });
-
-    ScrollTrigger.create({
-      trigger: band,
-      start: "top bottom",
-      end: "bottom top",
-      onToggle: (self) => (self.isActive ? loop.play() : loop.pause()),
-      onUpdate: (self) => {
-        const boost = gsap.utils.clamp(
-          1,
-          6,
-          1 + Math.abs(self.getVelocity()) / 350,
-        );
-        loop.timeScale(boost);
-        settle(1);
+  all(section, "[data-beat]").forEach((beat, index) => {
+    const parts = beat.querySelectorAll("[data-beat-part]");
+    const [enter, exit] = WORKSHOP.beats[index];
+    // Шаги лежат стопкой: до своей очереди каждый скрыт.
+    gsap.set(parts, { autoAlpha: 0 });
+    timeline.fromTo(
+      parts,
+      { autoAlpha: 0, y: "7svh" },
+      {
+        autoAlpha: 1,
+        y: 0,
+        duration: 0.05,
+        stagger: 0.008,
+        ease: "power2.out",
       },
-    });
-  }
+      enter,
+    );
+    // Последний шаг не гасим: он уезжает вверх вместе с кадром.
+    if (exit < 1)
+      timeline.to(
+        parts,
+        { autoAlpha: 0, y: "-7svh", duration: 0.04, immediateRender: false },
+        exit - 0.04,
+      );
+  });
+  // Длина таймлайна — ровно 1: его время совпадает с долей прокрутки.
+  timeline.set({}, {}, 1);
+
+  return () => {
+    root.removeAttribute("data-drinks-gone");
+    if (degrees) degrees.textContent = String(to);
+  };
 }
 
 // Карточки и блоки появляются пачками — один ScrollTrigger на группу.
@@ -322,40 +245,41 @@ function reveals(root: HTMLElement) {
   });
 }
 
-// Линия между шагами заказа «прорисовывается», шаги загораются по очереди.
-function orderLine(root: HTMLElement) {
-  const list = root.querySelector<HTMLElement>("[data-order]");
-  const line = list?.querySelector("[data-order-line]");
-  if (!list || !line) return;
+// «Ваша чашка» приезжает снизу, как обычная прокрутка: «Помол» уходит вверх
+// с той же скоростью, с какой спускается камера. Потом кофе прибывает, а
+// вместе с ним — шаги заказа.
+function cupStory(root: HTMLElement) {
+  const section = root.querySelector<HTMLElement>("[data-workshop]");
+  const order = section?.querySelector<HTMLElement>("[data-order]");
+  if (!section || !order) return;
 
-  gsap.fromTo(
-    line,
-    { scaleY: 0 },
-    {
-      scaleY: 1,
-      ease: "none",
-      scrollTrigger: {
-        trigger: list,
-        start: "top 70%",
-        end: "bottom 55%",
-        scrub: true,
-      },
-    },
+  gsap.to(all(section, "[data-beat]").slice(-1), {
+    y: "-100svh",
+    ease: "none",
+    scrollTrigger: { ...workshopRange(section, "descent"), scrub: true },
+  });
+
+  const timeline = gsap.timeline({
+    defaults: { ease: "none" },
+    scrollTrigger: { ...workshopRange(section, "pour"), scrub: true },
+  });
+  timeline.fromTo(
+    order.querySelector("[data-order-line]"),
+    { scaleY: 0.12 },
+    { scaleY: 1, duration: 0.8 },
+    0,
   );
-
-  for (const step of all(list, "[data-order-step]")) {
-    gsap.from(step, {
-      autoAlpha: 0.25,
-      x: 24,
-      duration: 0.8,
-      ease: "power3.out",
-      scrollTrigger: {
-        trigger: step,
-        start: "top 68%",
-        toggleActions: "play none none reverse",
-      },
-    });
-  }
+  // Первый шаг горит сразу: заказать можно, не дожидаясь полной чашки.
+  all(order, "[data-order-step]").forEach((step, index) => {
+    if (index === 0) return;
+    timeline.fromTo(
+      step,
+      { opacity: 0.45 },
+      { opacity: 1, duration: 0.15 },
+      index * 0.33 - 0.05,
+    );
+  });
+  timeline.set({}, {}, 1);
 }
 
 // «Магнитные» кнопки тянутся к курсору — только для мыши. Селектор свой у

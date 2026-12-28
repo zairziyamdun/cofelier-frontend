@@ -28,32 +28,28 @@ export function HeroSection() {
 
         <div className="mx-auto flex w-full max-w-6xl grow flex-col px-4 pt-6 pb-24 md:pt-[9svh] md:pb-[9svh]">
           <div data-hero-exit>
-            <p
-              data-hero-fade
-              className="hero-hidden text-xs tracking-[0.08em] text-copper uppercase min-[360px]:tracking-[0.2em] md:text-sm"
-            >
+            <p className="hero-fade text-xs tracking-[0.08em] text-copper uppercase min-[360px]:tracking-[0.2em] md:text-sm">
               {hero.eyebrow}
             </p>
           </div>
           <h1
             id="hero-title"
-            data-hero-title
-            className="hero-hidden mt-3 font-heading text-[min(14.2vw,23svh,12.5rem)] leading-[0.95] tracking-tight md:mt-5 md:text-[min(13.4vw,23svh,12.5rem)]"
+            className="mt-3 font-heading text-[min(14.2vw,23svh,12.5rem)] leading-[0.95] tracking-tight md:mt-5 md:text-[min(13.4vw,23svh,12.5rem)]"
           >
             <span
-              data-hero-line
               data-hero-exit
-              className="-mb-[0.2em] block pb-[0.2em] whitespace-nowrap"
+              className="-mb-[0.2em] block pb-[0.2em] whitespace-nowrap hero-mask"
             >
-              {hero.title.before}
+              <span className="block hero-rise">{hero.title.before}</span>
             </span>{" "}
             <span
-              data-hero-line
               data-hero-exit
-              className="relative z-20 block text-[0.86em] whitespace-nowrap md:mt-[0.1em] md:text-[0.62em]"
+              className="relative z-20 -mb-[0.2em] block pb-[0.2em] text-[0.86em] whitespace-nowrap hero-mask md:mt-[0.1em] md:text-[0.62em]"
             >
-              <em className="text-copper italic">{hero.title.accent}</em>{" "}
-              {hero.title.after}
+              <span className="block hero-rise [--hero-step:1]">
+                <em className="text-copper italic">{hero.title.accent}</em>{" "}
+                {hero.title.after}
+              </span>
             </span>
           </h1>
 
@@ -61,16 +57,10 @@ export function HeroSection() {
             data-hero-exit
             className="relative z-20 mt-auto flex flex-col gap-6 pt-[14svh] md:gap-8 md:pt-6"
           >
-            <p
-              data-hero-fade
-              className="hero-hidden max-w-sm text-base text-cream/80 md:text-lg"
-            >
+            <p className="max-w-sm hero-fade text-base text-cream/80 [--hero-step:3] md:text-lg">
               {hero.lead}
             </p>
-            <div
-              data-hero-fade
-              className="hero-hidden flex flex-wrap items-center gap-x-3 gap-y-1"
-            >
+            <div className="flex hero-fade flex-wrap items-center gap-x-3 gap-y-1 [--hero-step:4]">
               <Link
                 href={hero.primaryCta.href}
                 className={cn(
