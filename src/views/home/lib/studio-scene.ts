@@ -143,8 +143,22 @@ export abstract class StudioScene {
     renderer.setRenderTarget(this.nearFocus.target);
     const blurred = renderer.compileAsync(scene, camera);
     renderer.setRenderTarget(null);
-    await blurred;
-    if (!this.disposed) await renderer.compileAsync(scene, camera);
+    await Promise.all([blurred, renderer.compileAsync(scene, camera)]);
+  }
+
+  // Видеокарта готовит буферы и шейдеры при первом показе предмета, и кадр
+  // встаёт. Показываем всё заранее, по кадру за раз.
+  async warmUp(moments: readonly number[]) {
+    for (const moment of moments) {
+      if (this.disposed || this.running) return;
+      const { scroll } = this;
+      this.scroll = moment;
+      this.pose(0);
+      this.draw();
+      this.scroll = scroll;
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    if (!this.disposed && !this.running) this.renderOnce();
   }
 
   setScroll(progress: number) {

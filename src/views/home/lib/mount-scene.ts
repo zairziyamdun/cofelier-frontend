@@ -2,6 +2,7 @@ import { MOTION_OK, ScrollTrigger } from "@/shared/lib/gsap";
 
 import type { Layout } from "../config/shots";
 
+import { afterOpened, type LoadingPart, markLoaded } from "./home-loading";
 import type { StudioScene } from "./studio-scene";
 
 type NetworkInformation = { saveData?: boolean };
@@ -20,6 +21,11 @@ type SceneOptions = {
   /** На каком конце отрезка в кадре пусто: там сцену не рисуем совсем. */
   empty: 0 | 1;
   onProgress?: (progress: number, canvas: HTMLCanvasElement) => void;
+  /** Какая это часть загрузки: по ней прелоадер знает, что сцена готова. */
+  part: LoadingPart;
+  /** Моменты, которые рисуем заранее, пока холст не виден. */
+  warmUp?: number[];
+  /** Сцена готова, и первый экран открыт. */
   onReady: () => void;
 };
 
@@ -37,12 +43,17 @@ export function mountScene(
     moment,
     empty,
     onProgress,
+    part,
+    warmUp = [],
     onReady,
   }: SceneOptions,
 ) {
   const connection = (navigator as { connection?: NetworkInformation })
     .connection;
-  if (connection?.saveData) return;
+  if (connection?.saveData) {
+    markLoaded(part);
+    return;
+  }
 
   const animated = window.matchMedia(MOTION_OK).matches;
   // Решает форма экрана, а не ширина: сбоку предмету есть место и на
@@ -64,6 +75,7 @@ export function mountScene(
     });
   } catch {
     canvas.remove();
+    markLoaded(part);
     return;
   }
 
@@ -109,19 +121,30 @@ export function mountScene(
   } else scene.setScroll(still);
 
   let cancelled = false;
-  scene
-    .load()
-    .then(() => {
-      if (cancelled) return;
+  let stopWaiting: (() => void) | undefined;
+  const prepare = async () => {
+    await scene.load();
+    if (cancelled) return;
+    resize();
+    if (animated) await scene.warmUp(warmUp);
+    if (cancelled) return;
+    // Начинаем вместе с первым экраном, а не за спиной прелоадера.
+    stopWaiting = afterOpened(() => {
       ready = true;
-      resize();
       sync();
       onReady();
-    })
-    .catch(() => undefined);
+    });
+  };
+  prepare()
+    .catch(() => undefined)
+    // И при ошибке: без украшения страница всё равно должна открыться.
+    .finally(() => {
+      if (!cancelled) markLoaded(part);
+    });
 
   return () => {
     cancelled = true;
+    stopWaiting?.();
     trigger?.kill();
     window.removeEventListener("pointermove", onPointer);
     document.removeEventListener("visibilitychange", sync);

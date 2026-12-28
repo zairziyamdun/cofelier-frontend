@@ -3,6 +3,9 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Только если работает JS: без него ждать нечего. */
+@custom-variant scripting (@media (scripting: enabled));
+
 /* Кадр шире, чем выше: 3D сбоку от текста. То же условие — в mount-scene. */
 @custom-variant wide (@media (min-aspect-ratio: 1/1));
 
@@ -320,6 +323,33 @@ body:has([data-studio]) {
 @keyframes hero-reveal-fallback {
   to {
     visibility: visible;
+  }
+}
+
+/* Прелоадер главной: страница под ним не листается, а место под полосу
+   прокрутки остаётся — иначе вёрстка дёрнется, когда он уйдёт. */
+@media (scripting: enabled) {
+  html:has([data-preloader="loading"], [data-preloader="full"]) {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+    animation: preloader-unlock 0s 8s forwards;
+  }
+
+  /* Запас на случай, когда скрипт так и не пришёл: текст важнее. */
+  [data-preloader="loading"] {
+    animation: preloader-off 0s 8s forwards;
+  }
+}
+
+@keyframes preloader-off {
+  to {
+    visibility: hidden;
+  }
+}
+
+@keyframes preloader-unlock {
+  to {
+    overflow: auto;
   }
 }
 

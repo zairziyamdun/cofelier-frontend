@@ -31,6 +31,7 @@ export default function BeanScene({ onReady }: { onReady?: () => void }) {
       onProgress: (progress, canvas) => {
         canvas.style.opacity = String(Math.min(1, (1 - progress) / 0.15));
       },
+      part: "hero",
       onReady: () => {
         setReady(true);
         onReadyRef.current?.();

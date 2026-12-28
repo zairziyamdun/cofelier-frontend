@@ -6,10 +6,12 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "@/shared/lib/utils";
 
 import { afterHeroIntro } from "../lib/hero-intro";
+import { isHomeOpened, isSlowStart } from "../lib/home-loading";
 import { whenIdle } from "../lib/when-idle";
 
 // Three.js (~150 КБ gzip) грузится отдельным чанком только в браузере
-// и только после интро hero: текст анимируется, не делясь потоком с 3D.
+// — под прелоадером. Если вернулись на главную и его нет, то после интро
+// hero: текст анимируется, не делясь потоком с 3D.
 const BeanScene = dynamic(() => import("./BeanScene"), { ssr: false });
 
 export function BeanSceneLazy() {
@@ -20,6 +22,10 @@ export function BeanSceneLazy() {
   useEffect(() => {
     const hero = ref.current?.closest<HTMLElement>("[data-hero]");
     if (!hero) return;
+    if (!isHomeOpened() && !isSlowStart()) {
+      const timer = setTimeout(() => setStart(true));
+      return () => clearTimeout(timer);
+    }
     let cancelIdle: (() => void) | undefined;
     const cancelWait = afterHeroIntro(hero, () => {
       cancelIdle = whenIdle(() => setStart(true), 500);
