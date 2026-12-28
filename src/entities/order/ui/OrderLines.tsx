@@ -44,10 +44,10 @@ function ModifierLine({
   return (
     <span className="block font-semibold break-words">
       {changed
-        .map((modifier) =>
-          modifier.quantity > 1
-            ? `${modifier.optionName} ×${modifier.quantity}`
-            : modifier.optionName,
+        .map(({ groupName, optionName, quantity }) =>
+          quantity > 1
+            ? `${groupName}: ${optionName} ×${quantity}`
+            : `${groupName}: ${optionName}`,
         )
         .join(" · ")}
     </span>

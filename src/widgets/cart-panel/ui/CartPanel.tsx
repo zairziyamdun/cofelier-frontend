@@ -1,29 +1,43 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
-import { X } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
 import { menuKeys, publicMenuQueryOptions } from "@/entities/menu-item";
 import {
+  cartCount,
   cartTotal,
-  QuantityStepper,
   repriceCart,
   repriceLine,
-  setQuantity,
   useCart,
   type CartLine,
 } from "@/features/cart";
 import { CheckoutForm } from "@/features/checkout";
+import { site } from "@/shared/config";
 import { formatPrice } from "@/shared/lib/format-price";
 import { cn } from "@/shared/lib/utils";
-import { Button, buttonVariants } from "@/shared/ui/button";
+import { buttonVariants } from "@/shared/ui/button";
 
-export function CartPanel() {
+import { CartLineRow } from "./CartLineRow";
+
+export function CartPanel({
+  onEditLine,
+}: {
+  onEditLine: (line: CartLine) => void;
+}) {
   const cart = useCart();
   const queryClient = useQueryClient();
   const [notice, setNotice] = useState<string | null>(null);
+
+  // Фото и названия групп — из меню; не загрузилось — корзина работает и так.
+  const menu = useQuery(publicMenuQueryOptions());
+  const items = new Map(
+    menu.data?.flatMap((category) =>
+      category.items.map((item) => [item.id, item] as const),
+    ),
+  );
 
   // Меню изменилось, пока корзина лежала: берём свежее и пересчитываем строки.
   const refreshFromMenu = async () => {
@@ -55,11 +69,16 @@ export function CartPanel() {
 
   if (cart.length === 0) {
     return (
-      <div className="flex flex-col items-start gap-4 rounded-xl border border-dashed border-border p-6">
-        <p className="text-muted-foreground">Корзина пуста.</p>
+      <div className="flex flex-col items-start gap-5 py-6">
+        <p className="text-muted-foreground">
+          Здесь пока пусто. Выберите напиток — соберём заказ за минуту.
+        </p>
         <Link
           href="/menu"
-          className={cn(buttonVariants({ size: "lg" }), "min-h-11 px-6")}
+          className={cn(
+            buttonVariants({ variant: "copper", size: "lg" }),
+            "px-6",
+          )}
         >
           Выбрать в меню
         </Link>
@@ -70,59 +89,50 @@ export function CartPanel() {
   const total = cartTotal(cart);
 
   return (
-    <div className="grid grid-cols-1 gap-8 md:grid-cols-[3fr_2fr] md:items-start">
+    <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-start md:gap-12">
       <section
         aria-labelledby="cart-lines-title"
         className="flex flex-col gap-4"
       >
-        <h2 id="cart-lines-title" className="sr-only">
-          Состав заказа
+        <h2 id="cart-lines-title" className="font-heading text-2xl">
+          Что в заказе
         </h2>
-        <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+        <ul className="flex flex-col gap-8">
           {cart.map((line) => (
-            // Узкий экран: название и крестик сверху, количество и сумма под ними;
-            // с sm обёртка растворяется (contents) и всё встаёт в одну строку.
-            <li
+            <CartLineRow
               key={line.key}
-              className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto_6rem_auto] sm:items-center sm:gap-x-4"
-            >
-              <div className="min-w-0">
-                <p className="font-medium break-words">{line.name}</p>
-                <ModifierSummary line={line} />
-                <p className="text-sm text-muted-foreground">
-                  {formatPrice(line.price)} за шт.
-                </p>
-              </div>
-              <div className="col-span-2 row-start-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:contents">
-                <QuantityStepper
-                  lineKey={line.key}
-                  name={line.name}
-                  quantity={line.quantity}
-                />
-                <span className="font-semibold whitespace-nowrap text-copper sm:text-right">
-                  {formatPrice(line.price * line.quantity)}
-                </span>
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="col-start-2 row-start-1 size-11 sm:col-start-4"
-                aria-label={`Убрать «${line.name}» из корзины`}
-                onClick={() => setQuantity(line.key, 0)}
-              >
-                <X aria-hidden="true" />
-              </Button>
-            </li>
+              line={line}
+              item={items.get(line.menuItemId)}
+              onEdit={() => onEditLine(line)}
+            />
           ))}
         </ul>
-        <div className="flex flex-wrap items-center justify-between gap-x-4 text-lg font-semibold">
-          <span>Итого</span>
-          <span className="text-copper">{formatPrice(total)}</span>
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          <Link
+            href="/menu"
+            className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+          >
+            <Plus aria-hidden="true" className="size-4" />
+            Добавить ещё
+          </Link>
+          <p className="text-xl font-semibold">
+            <span className="text-sm font-normal text-muted-foreground">
+              Итого, {cartCount(cart)} шт.
+            </span>{" "}
+            {formatPrice(total)}
+          </p>
         </div>
       </section>
 
-      <div className="flex flex-col gap-3">
+      <section aria-labelledby="checkout-title" className="flex flex-col gap-4">
+        <div>
+          <h2 id="checkout-title" className="font-heading text-2xl">
+            Самовывоз и оплата
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Заберёте здесь: {site.address}
+          </p>
+        </div>
         {notice && (
           <p
             role="status"
@@ -143,19 +153,7 @@ export function CartPanel() {
           total={total}
           onStale={() => void refreshFromMenu()}
         />
-      </div>
+      </section>
     </div>
-  );
-}
-
-// Под названием — только то, что отличается от варианта по умолчанию:
-// «Овсяное, Карамель». Всё по умолчанию — строки нет.
-function ModifierSummary({ line }: { line: CartLine }) {
-  const changed = line.modifiers.filter((modifier) => !modifier.isDefault);
-  if (changed.length === 0) return null;
-  return (
-    <p className="text-sm break-words">
-      {changed.map((modifier) => modifier.label).join(", ")}
-    </p>
   );
 }

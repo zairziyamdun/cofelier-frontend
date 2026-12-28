@@ -146,6 +146,37 @@ export function addToCart(draft: CartLineDraft, quantity = 1) {
   ]);
 }
 
+// Гость поменял добавки в корзине: строка остаётся на своём месте, а если
+// такая уже есть — складываем с ней.
+export function withReplacedLine(
+  current: CartLine[],
+  key: string,
+  draft: CartLineDraft,
+  quantity: number,
+): CartLine[] {
+  const nextKey = lineKey(draft.menuItemId, draft.modifiers);
+  const twin = current.find((line) => line.key === nextKey && line.key !== key);
+  return current
+    .filter((line) => line !== twin)
+    .map((line) =>
+      line.key === key
+        ? {
+            ...draft,
+            key: nextKey,
+            quantity: Math.min(quantity + (twin?.quantity ?? 0), MAX_QUANTITY),
+          }
+        : line,
+    );
+}
+
+export function replaceLine(
+  key: string,
+  draft: CartLineDraft,
+  quantity: number,
+) {
+  setLines(withReplacedLine(getSnapshot(), key, draft, quantity));
+}
+
 // 0 и меньше — убрать из корзины.
 export function setQuantity(key: string, quantity: number) {
   const current = getSnapshot();

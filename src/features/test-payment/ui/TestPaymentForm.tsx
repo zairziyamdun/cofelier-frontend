@@ -82,7 +82,7 @@ export function TestPaymentForm() {
         <Button
           type="button"
           size="lg"
-          className="min-h-12"
+          variant="copper"
           disabled={resolve.isPending}
           onClick={() => finish("confirm")}
         >

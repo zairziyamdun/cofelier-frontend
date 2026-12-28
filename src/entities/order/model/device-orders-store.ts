@@ -8,6 +8,7 @@ import {
   withPaidOrder,
   withPlacedOrder,
 } from "../lib/device-orders";
+import type { PaymentMethod } from "./types";
 
 const STORAGE_KEY = "cofelier-orders";
 
@@ -56,8 +57,12 @@ export function useDeviceOrders(): DeviceOrders | null {
   return useSyncExternalStore(subscribe, getSnapshot, () => null);
 }
 
-export function rememberPlacedOrder(token: string, phone: string) {
-  setState(withPlacedOrder(getSnapshot(), token, phone));
+export function rememberPlacedOrder(
+  token: string,
+  phone: string,
+  method: PaymentMethod,
+) {
+  setState(withPlacedOrder(getSnapshot(), token, phone, method));
 }
 
 export function rememberPaidOrder(token: string) {

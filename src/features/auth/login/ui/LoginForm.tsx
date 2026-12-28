@@ -9,6 +9,7 @@ import { isRateLimited, useRateLimitCooldown } from "@/shared/api";
 import { safeRedirectPath } from "@/shared/lib/redirect";
 import { Button } from "@/shared/ui/button";
 import { Field, Input } from "@/shared/ui/input";
+import { PasswordInput } from "@/shared/ui/password-input";
 
 import { useLogin } from "../api/use-login";
 
@@ -50,10 +51,9 @@ export function LoginForm() {
         />
       </Field>
       <Field label="Пароль" htmlFor="login-password">
-        <Input
+        <PasswordInput
           id="login-password"
           name="password"
-          type="password"
           autoComplete="current-password"
           required
         />
@@ -77,7 +77,7 @@ export function LoginForm() {
       <Button
         type="submit"
         size="lg"
-        className="min-h-11"
+        variant="copper"
         disabled={login.isPending || cooldown.isCoolingDown}
       >
         {login.isPending
@@ -92,7 +92,7 @@ export function LoginForm() {
           href={
             next ? `/register?next=${encodeURIComponent(next)}` : "/register"
           }
-          className="text-copper hover:underline"
+          className="inline-flex min-h-11 items-center text-copper underline-offset-4 hover:underline"
         >
           Зарегистрироваться
         </Link>

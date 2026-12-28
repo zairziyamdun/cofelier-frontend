@@ -19,6 +19,8 @@ type AddToCartButtonProps = {
   // кнопка «Выбрать» открывает шторку товара.
   onChoose?: () => void;
   className?: string;
+  // Круглый «+» без подписи — для списка, где кнопок много.
+  compact?: boolean;
   // Подпись кнопки; по умолчанию — «В корзину».
   label?: string;
 };
@@ -29,22 +31,41 @@ export function AddToCartButton({
   item,
   onChoose,
   className,
+  compact = false,
   label = "В корзину",
 }: AddToCartButtonProps) {
   const cart = useCart();
+  const look = cn(
+    compact
+      ? "relative size-11 rounded-full border-copper/60 bg-transparent p-0 text-copper hover:bg-copper hover:text-charcoal dark:border-copper/60 dark:bg-transparent dark:hover:bg-copper [&_svg]:size-5"
+      : "min-h-11 px-4",
+    className,
+  );
+
+  // Этот же товар с другими добавками: счётчика строки нет, но гость должен
+  // видеть, что напиток уже в корзине.
+  const inCart = (cart ?? [])
+    .filter((candidate) => candidate.menuItemId === item.id)
+    .reduce((sum, candidate) => sum + candidate.quantity, 0);
+  const mark = compact && inCart > 0 && (
+    <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-copper px-1 text-xs font-semibold text-charcoal tabular-nums">
+      {inCart}
+    </span>
+  );
 
   if (item.defaultPrice === null) {
     return (
       <Button
         type="button"
         variant="outline"
-        className={cn("min-h-11 px-4", className)}
-        aria-label={`Выбрать добавки для «${item.name}»`}
+        className={look}
+        aria-label={`Выбрать добавки для «${item.name}»${inCart ? `, в корзине ${inCart}` : ""}`}
         disabled={!onChoose}
         onClick={onChoose}
       >
         <SlidersHorizontal aria-hidden="true" />
-        Выбрать
+        {!compact && "Выбрать"}
+        {mark}
       </Button>
     );
   }
@@ -59,6 +80,7 @@ export function AddToCartButton({
         lineKey={key}
         name={item.name}
         quantity={line.quantity}
+        compact={compact}
       />
     );
   }
@@ -67,8 +89,8 @@ export function AddToCartButton({
     <Button
       type="button"
       variant="outline"
-      className={cn("min-h-11 px-4", className)}
-      aria-label={`Добавить «${item.name}» в корзину`}
+      className={look}
+      aria-label={`Добавить «${item.name}» в корзину${inCart ? `, уже ${inCart}` : ""}`}
       // До загрузки корзины кнопка видна, но неактивна: нет мигания на гидратации.
       disabled={cart === null}
       onClick={() =>
@@ -81,7 +103,8 @@ export function AddToCartButton({
       }
     >
       <Plus aria-hidden="true" />
-      {label}
+      {!compact && label}
+      {mark}
     </Button>
   );
 }

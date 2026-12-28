@@ -13,8 +13,9 @@ import {
   selectionErrors,
   selectionPrice,
 } from "@/entities/menu-item";
-import { addToCart } from "@/features/cart";
+import { addToCart, type CartLine, replaceLine } from "@/features/cart";
 import { formatPrice } from "@/shared/lib/format-price";
+import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Carousel } from "@/shared/ui/carousel";
 import { Dialog } from "@/shared/ui/dialog";
@@ -28,9 +29,12 @@ const NO_ERRORS: ReadonlyMap<number, string> = new Map();
 // Шторка товара: фото каруселью, описание и кнопка корзины внизу на виду.
 export function ProductSheet({
   item,
+  line,
   onClose,
 }: {
   item: MenuItem | null;
+  /** Строка корзины, которую меняют; без неё — новый товар. */
+  line?: CartLine;
   onClose: () => void;
 }) {
   return (
@@ -42,7 +46,12 @@ export function ProductSheet({
     >
       {/* key — новый товар начинает с чистого выбора добавок. */}
       {item && (
-        <ProductSheetContent key={item.id} item={item} onClose={onClose} />
+        <ProductSheetContent
+          key={line?.key ?? item.id}
+          item={item}
+          line={line}
+          onClose={onClose}
+        />
       )}
     </Dialog>
   );
@@ -50,15 +59,19 @@ export function ProductSheet({
 
 function ProductSheetContent({
   item,
+  line,
   onClose,
 }: {
   item: MenuItem;
+  line?: CartLine;
   onClose: () => void;
 }) {
   const [selection, setSelection] = useState<Selection>(() =>
-    defaultSelection(item),
+    line
+      ? new Map(line.modifiers.map((mod) => [mod.optionId, mod.quantity]))
+      : defaultSelection(item),
   );
-  const [quantity, setQuantity] = useState(1);
+  const [quantity, setQuantity] = useState(line?.quantity ?? 1);
   // Ошибки групп — только после попытки добавить: не ругаемся раньше времени.
   const [showErrors, setShowErrors] = useState(false);
   const unitPrice = selectionPrice(item, selection);
@@ -74,15 +87,14 @@ function ProductSheetContent({
       setShowErrors(true);
       return;
     }
-    addToCart(
-      {
-        menuItemId: item.id,
-        name: item.name,
-        price: unitPrice,
-        modifiers: selectedModifiers(item, selection),
-      },
-      quantity,
-    );
+    const draft = {
+      menuItemId: item.id,
+      name: item.name,
+      price: unitPrice,
+      modifiers: selectedModifiers(item, selection),
+    };
+    if (line) replaceLine(line.key, draft, quantity);
+    else addToCart(draft, quantity);
     onClose();
   };
 
@@ -105,8 +117,12 @@ function ProductSheetContent({
         <Carousel
           slides={slides}
           label={`Фото: ${item.name}`}
-          // Фото не выше половины экрана: название, цена и кнопка видны сразу.
-          className="aspect-[4/5] max-h-[55dvh] w-full overflow-hidden"
+          // На телефоне фото ниже: под ним сразу видны название, цена и добавки.
+          // Меняют добавки — напиток уже знаком, фото ещё ниже.
+          className={cn(
+            "aspect-[4/5] w-full overflow-hidden",
+            line ? "max-h-[24dvh]" : "max-h-[40dvh] sm:max-h-[55dvh]",
+          )}
         />
         <button
           type="button"
@@ -180,10 +196,12 @@ function ProductSheetContent({
             </div>
             <Button
               type="button"
-              className="min-h-12 flex-1 rounded-full bg-copper text-base text-charcoal hover:bg-copper/85"
+              variant="copper"
+              className="flex-1"
               onClick={add}
             >
-              Добавить · {formatPrice(unitPrice * quantity)}
+              {line ? "Сохранить" : "Добавить"} ·{" "}
+              {formatPrice(unitPrice * quantity)}
             </Button>
           </>
         ) : (

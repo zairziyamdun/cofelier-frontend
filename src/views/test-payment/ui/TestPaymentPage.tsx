@@ -1,10 +1,11 @@
 import { Suspense } from "react";
 
 import { TestPaymentForm } from "@/features/test-payment";
+import { StudioMain } from "@/shared/ui/studio-main";
 
 export function TestPaymentPage() {
   return (
-    <main className="mx-auto w-full max-w-md flex-1 px-4 py-8 md:py-12">
+    <StudioMain className="max-w-md">
       <div className="flex flex-col gap-6 rounded-2xl border border-dashed border-copper bg-card p-4 sm:p-6">
         <header className="flex flex-col gap-2">
           <h1 className="font-heading text-3xl">Тестовая оплата</h1>
@@ -18,6 +19,6 @@ export function TestPaymentPage() {
           <TestPaymentForm />
         </Suspense>
       </div>
-    </main>
+    </StudioMain>
   );
 }

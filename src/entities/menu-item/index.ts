@@ -26,11 +26,13 @@ export {
   groupError,
   groupRemaining,
   MAX_OPTION_QUANTITY,
+  modifierDetails,
   selectedModifiers,
   selectionErrors,
   selectionPrice,
   setOptionQuantity,
   toggleOption,
+  type ModifierDetail,
   type Selection,
 } from "./lib/modifiers";
 export { BADGE_LABELS, MANUAL_BADGES } from "./config/badges";

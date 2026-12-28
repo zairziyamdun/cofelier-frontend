@@ -2,14 +2,17 @@
 
 import { useEffect, useState } from "react";
 
-// Высота липкой шапки сайта: на телефоне она в две строки и зависит от
-// ширины экрана — меряем, а не угадываем.
+// Сколько места сверху занимает шапка сайта: меряем, а не угадываем. На
+// телефоне в меню она уезжает со страницей (globals.css) — тогда ноль.
 export function useHeaderHeight(): number {
   const [height, setHeight] = useState(0);
   useEffect(() => {
     const header = document.querySelector("header");
     if (!header) return;
-    const update = () => setHeight(header.getBoundingClientRect().height);
+    const update = () => {
+      const sticky = getComputedStyle(header).position === "sticky";
+      setHeight(sticky ? header.getBoundingClientRect().height : 0);
+    };
     update();
     const observer = new ResizeObserver(update);
     observer.observe(header);
@@ -40,6 +43,10 @@ export function useActiveSection(
           current = id;
         }
       }
+      // Последний раздел может быть короче экрана и до полосы не доехать.
+      const page = document.documentElement;
+      if (page.scrollHeight - window.innerHeight - window.scrollY < 2)
+        current = ids.at(-1) ?? current;
       setActive(current);
     };
     const onScroll = () => {
