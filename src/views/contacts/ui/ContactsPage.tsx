@@ -1,62 +1,72 @@
-import { phoneHref, site } from "@/shared/config";
+import { Navigation, Phone } from "lucide-react";
+import type { ReactNode } from "react";
 
-import { yandexMapLinkUrl, yandexMapWidgetUrl } from "../lib/map-urls";
+import { phoneHref, site } from "@/shared/config";
+import { cn } from "@/shared/lib/utils";
+import { buttonVariants } from "@/shared/ui/button";
+import { StudioMain } from "@/shared/ui/studio-main";
+
+import {
+  yandexMapLinkUrl,
+  yandexMapWidgetUrl,
+  yandexRouteUrl,
+} from "../lib/map-urls";
+import { ShopHours } from "./ShopHours";
 
 const linkClass =
-  "flex min-h-11 items-center self-start font-medium text-copper underline-offset-4 hover:underline";
+  "flex min-h-11 items-center self-start text-lg text-copper underline-offset-4 hover:underline";
 
 export function ContactsPage() {
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-12 md:py-16">
-      <h1 className="font-heading text-4xl md:text-5xl">Контакты</h1>
-      <p className="mt-2 text-muted-foreground">
-        Заходите в мастерскую или закажите заранее и заберите по коду.
-      </p>
+    <StudioMain>
+      <h1 className="font-heading text-5xl leading-none tracking-tight md:text-7xl">
+        Контакты
+      </h1>
 
-      <div className="mt-8 grid gap-8 md:grid-cols-[1fr_2fr]">
+      <div className="mt-6 grid gap-10 md:mt-10 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-14">
         <div className="flex flex-col gap-8">
-          <section aria-labelledby="address-title">
-            <h2 id="address-title" className="font-heading text-2xl">
-              Адрес
-            </h2>
-            <address className="mt-2 flex flex-col not-italic">
-              <span className="text-lg">
+          <div>
+            <address className="not-italic">
+              <span className="block font-heading text-2xl leading-snug">
                 {site.city}, {site.address}
               </span>
-              <span className="text-muted-foreground">{site.addressNote}</span>
+              <span className="mt-1 block text-muted-foreground">
+                {site.addressNote}
+              </span>
+            </address>
+            {/* За этим сюда и заходят с телефона: доехать или позвонить. */}
+            <div className="mt-5 flex flex-wrap gap-3">
               <a
-                href={yandexMapLinkUrl(site.map)}
+                href={yandexRouteUrl(site.map)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={linkClass}
+                className={cn(
+                  buttonVariants({ variant: "copper", size: "lg" }),
+                  "flex-1 px-5 sm:flex-none",
+                )}
               >
-                Открыть в Яндекс Картах
+                <Navigation aria-hidden="true" />
+                Маршрут
               </a>
-            </address>
-          </section>
-
-          <section aria-labelledby="hours-title">
-            <h2 id="hours-title" className="font-heading text-2xl">
-              Часы работы
-            </h2>
-            <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-lg">
-              {site.hours.map((row) => (
-                <div key={row.days} className="contents">
-                  <dt className="text-muted-foreground">{row.days}</dt>
-                  <dd>{row.time}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-
-          <section aria-labelledby="reach-title">
-            <h2 id="reach-title" className="font-heading text-2xl">
-              Связаться
-            </h2>
-            <div className="mt-2 flex flex-col">
-              <a href={phoneHref(site.phone)} className={linkClass}>
-                {site.phone}
+              <a
+                href={phoneHref(site.phone)}
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "lg" }),
+                  "min-h-12 flex-1 rounded-full px-5 text-base sm:flex-none",
+                )}
+              >
+                <Phone aria-hidden="true" />
+                Позвонить
               </a>
+            </div>
+          </div>
+
+          <Block id="hours-title" title="Часы работы">
+            <ShopHours />
+          </Block>
+
+          <Block id="reach-title" title="Написать">
+            <div className="flex flex-col">
               <a href={`mailto:${site.email}`} className={linkClass}>
                 {site.email}
               </a>
@@ -66,19 +76,51 @@ export function ContactsPage() {
                 rel="noopener noreferrer"
                 className={linkClass}
               >
-                @{site.instagram}
+                Instagram: @{site.instagram}
               </a>
+              <p className="mt-2 text-muted-foreground">
+                Телефон: <span className="tabular-nums">{site.phone}</span>
+              </p>
             </div>
-          </section>
+          </Block>
         </div>
 
-        <iframe
-          title={`Cofelier на карте: ${site.city}, ${site.address}`}
-          src={yandexMapWidgetUrl(site.map)}
-          loading="lazy"
-          className="aspect-square w-full rounded-xl border border-border md:aspect-auto md:min-h-112"
-        />
+        <div className="flex flex-col">
+          <iframe
+            title={`Cofelier на карте: ${site.city}, ${site.address}`}
+            src={yandexMapWidgetUrl(site.map)}
+            loading="lazy"
+            className="aspect-square w-full rounded-2xl bg-card sm:aspect-video md:aspect-auto md:min-h-112 md:flex-1"
+          />
+          <a
+            href={yandexMapLinkUrl(site.map)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-1 flex min-h-11 items-center self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >
+            Открыть в Яндекс Картах
+          </a>
+        </div>
       </div>
-    </main>
+    </StudioMain>
+  );
+}
+
+function Block({
+  id,
+  title,
+  children,
+}: {
+  id: string;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-labelledby={id}>
+      <h2 id={id} className="mb-2 text-sm text-muted-foreground">
+        {title}
+      </h2>
+      {children}
+    </section>
   );
 }

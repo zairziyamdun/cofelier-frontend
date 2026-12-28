@@ -76,8 +76,8 @@ export function CartPanel({
         <Link
           href="/menu"
           className={cn(
-            buttonVariants({ size: "lg" }),
-            "min-h-12 rounded-full bg-copper px-6 text-base text-charcoal hover:bg-copper/85",
+            buttonVariants({ variant: "copper", size: "lg" }),
+            "px-6",
           )}
         >
           Выбрать в меню

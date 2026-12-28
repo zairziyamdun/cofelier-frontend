@@ -4,11 +4,12 @@ import { Suspense } from "react";
 import { isStaff, roleLabels } from "@/entities/user";
 import { LogoutButton } from "@/features/auth/logout";
 import { requireUser } from "@/shared/session";
+import { StudioMain } from "@/shared/ui/studio-main";
 import { MyOrders } from "@/widgets/my-orders";
 
 export function AccountPage() {
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-12">
+    <StudioMain className="max-w-3xl">
       <h1 className="font-heading text-4xl">Личный кабинет</h1>
       <Suspense
         fallback={
@@ -17,7 +18,7 @@ export function AccountPage() {
       >
         <AccountContent />
       </Suspense>
-    </main>
+    </StudioMain>
   );
 }
 

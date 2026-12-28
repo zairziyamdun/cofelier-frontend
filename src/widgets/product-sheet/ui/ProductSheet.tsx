@@ -196,7 +196,8 @@ function ProductSheetContent({
             </div>
             <Button
               type="button"
-              className="min-h-12 flex-1 rounded-full bg-copper text-base text-charcoal hover:bg-copper/85"
+              variant="copper"
+              className="flex-1"
               onClick={add}
             >
               {line ? "Сохранить" : "Добавить"} ·{" "}

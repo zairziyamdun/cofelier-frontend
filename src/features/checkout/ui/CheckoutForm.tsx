@@ -145,7 +145,8 @@ export function CheckoutForm({ lines, total, onStale }: CheckoutFormProps) {
         <Button
           type="submit"
           size="lg"
-          className="min-h-12 w-full rounded-full bg-copper text-base text-charcoal hover:bg-copper/85"
+          variant="copper"
+          className="w-full"
           disabled={placeOrder.isPending}
         >
           {placeOrder.isPending

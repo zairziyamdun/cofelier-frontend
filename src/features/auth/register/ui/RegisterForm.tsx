@@ -15,6 +15,7 @@ import { safeRedirectPath } from "@/shared/lib/redirect";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Field, Input } from "@/shared/ui/input";
+import { PasswordInput } from "@/shared/ui/password-input";
 
 import { useRegister } from "../api/use-register";
 
@@ -86,10 +87,9 @@ export function RegisterForm() {
         />
       </Field>
       <Field label="Пароль" htmlFor="register-password">
-        <Input
+        <PasswordInput
           id="register-password"
           name="password"
-          type="password"
           autoComplete="new-password"
           required
           minLength={PASSWORD_MIN_LENGTH}
@@ -130,10 +130,9 @@ export function RegisterForm() {
         </ul>
       </Field>
       <Field label="Повторите пароль" htmlFor="register-password-confirm">
-        <Input
+        <PasswordInput
           id="register-password-confirm"
           name="passwordConfirm"
-          type="password"
           autoComplete="new-password"
           required
           maxLength={PASSWORD_MAX_LENGTH}
@@ -172,7 +171,7 @@ export function RegisterForm() {
       <Button
         type="submit"
         size="lg"
-        className="min-h-11"
+        variant="copper"
         disabled={register.isPending || cooldown.isCoolingDown}
       >
         {register.isPending ? "Создаём аккаунт…" : "Зарегистрироваться"}
@@ -181,7 +180,7 @@ export function RegisterForm() {
         Уже есть аккаунт?{" "}
         <Link
           href={next ? `/login?next=${encodeURIComponent(next)}` : "/login"}
-          className="text-copper hover:underline"
+          className="inline-flex min-h-11 items-center text-copper underline-offset-4 hover:underline"
         >
           Войти
         </Link>
