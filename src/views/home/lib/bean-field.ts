@@ -11,6 +11,7 @@ import { type BeanSpot, type Layout, type Shot, SHOTS } from "../config/shots";
 
 import { createBeanGeometry } from "./bean-geometry";
 import { type BeanSplit, createBeanMaterial } from "./bean-material";
+import type { Pause } from "./pace";
 import { FAR, MIDDLE, NEAR, seeded, StudioScene } from "./studio-scene";
 
 type Floater = {
@@ -50,18 +51,20 @@ export class BeanField extends StudioScene {
   ) {
     super(canvas, fogColor, animated, false, light);
     this.shot = SHOTS[layout];
-    this.appear = animated ? 0 : 1;
+    // На телефоне зерно уже на экране — картинкой (ui/BeanStill), и первый кадр
+    // обязан с ней совпасть; на компьютере оно прилетает.
+    this.appear = animated && !light ? 0 : 1;
   }
 
-  protected build() {
+  protected async build(pause: Pause) {
     const material = createBeanMaterial(this.noise);
     const splitting = createBeanMaterial(this.noise, { split: this.split });
     const fine = this.light
-      ? createBeanGeometry(110, 130)
-      : createBeanGeometry(180, 210);
+      ? await createBeanGeometry(110, 130, pause)
+      : await createBeanGeometry(180, 210, pause);
     const rough = this.light
-      ? createBeanGeometry(24, 30)
-      : createBeanGeometry(36, 44);
+      ? await createBeanGeometry(24, 30, pause)
+      : await createBeanGeometry(36, 44, pause);
     this.disposables.push(material, splitting, fine, rough);
 
     const hero = new Mesh(fine, splitting);

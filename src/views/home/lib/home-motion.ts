@@ -3,6 +3,8 @@ import { gsap, MOTION_OK, ScrollTrigger, SplitText } from "@/shared/lib/gsap";
 import { ROAST_DEGREES, WORKSHOP } from "../config/workshop";
 
 import { heroPassage, passageLength } from "./hero-passage";
+import { keepPlace } from "./keep-place";
+import { stackWorld } from "./stack-world";
 import { storyLength, workshopRange } from "./workshop-range";
 
 // Анимации главной. Разметка серверная и размечена data-атрибутами;
@@ -24,22 +26,37 @@ export function setupHomeMotion(root: HTMLElement) {
       const { motion, finePointer } = context.conditions as gsap.Conditions;
       if (!motion) return;
 
-      const cleanWorld = stackWorld(root);
-      const cleanPassage = passage(root);
-      const cleanWorkshop = workshopStory(root);
-      beamFade(root);
-      splitHeadings(root);
-      reveals(root);
-      const cleanCup = cupStory(root);
-      const cleanMagnetic = finePointer
-        ? magnetic(root, "[data-magnetic]")
-        : undefined;
+      const world = stackWorld(root);
+      const cleanups = [world.clean, passage(root)];
+      // Сразу нужен только первый экран. Остальное — следом и по частям: разом
+      // это останавливало телефон на 160 мс, когда его уже листают.
+      const steps = [
+        () => workshopStory(root),
+        () => cupStory(root),
+        () => {
+          root.dataset.story = "ready";
+          beamFade(root);
+          splitHeadings(root);
+          reveals(root);
+          return finePointer ? magnetic(root, "[data-magnetic]") : undefined;
+        },
+        () => keepPlace(root, world.measure),
+      ];
+      let timer = 0;
+      const next = () => {
+        const step = steps.shift();
+        if (!step) return;
+        // add — чтобы gsap снял и эти анимации вместе с остальными.
+        context.add(() => {
+          cleanups.push(step());
+        });
+        timer = window.setTimeout(next);
+      };
+      timer = window.setTimeout(next);
       return () => {
-        cleanCup?.();
-        cleanWorkshop?.();
-        cleanPassage?.();
-        cleanWorld();
-        cleanMagnetic?.();
+        clearTimeout(timer);
+        delete root.dataset.story;
+        for (const clean of cleanups.reverse()) clean?.();
       };
     },
   );
@@ -62,42 +79,6 @@ function beamFade(root: HTMLElement) {
       scrub: true,
     },
   });
-}
-
-// Первые три сцены лежат стопкой и прилипают к экрану (globals.css). Если
-// напитки выше экрана (телефон), прокрутка сначала довозит их до низа. Высота
-// у каждого напитка своя — при смене все отрезки пересчитываем, иначе зерно
-// начнёт сыпаться раньше, чем кадр встанет, и поедет вверх вместе с ним.
-function stackWorld(root: HTMLElement) {
-  root.dataset.world = "stacked";
-  const drinks = root.querySelector<HTMLElement>("[data-passage-next]");
-  const stage = root.querySelector<HTMLElement>("[data-workshop-stage]");
-  const order = root.querySelector<HTMLElement>("[data-order-body]");
-  let tall = 0;
-  let spill = 0;
-  const measure = () => {
-    if (!drinks || !stage) return;
-    // Экран меряем кадром: innerHeight скачет вместе с адресной строкой.
-    const screen = stage.offsetHeight;
-    const next = Math.max(0, drinks.offsetHeight - screen);
-    const rest = Math.max(0, (order?.offsetHeight ?? 0) - screen);
-    if (next === tall && rest === spill) return;
-    tall = next;
-    spill = rest;
-    root.style.setProperty("--spill", String(rest));
-    root.style.setProperty("--tall", String((next / screen) * 100));
-    ScrollTrigger.refresh();
-  };
-  measure();
-  const observer = new ResizeObserver(measure);
-  for (const element of [drinks, stage, order])
-    if (element) observer.observe(element);
-  return () => {
-    observer.disconnect();
-    delete root.dataset.world;
-    root.style.removeProperty("--tall");
-    root.style.removeProperty("--spill");
-  };
 }
 
 // Первый экран и напитки лежат стопкой: пока камера входит в борозду
@@ -123,6 +104,13 @@ function passage(root: HTMLElement) {
       { y: "-9svh", autoAlpha: 0, duration: 0.3, stagger: 0.03 },
       0.02,
     )
+    // Картинка зерна наезжает вместе с камерой, если 3D ещё не собралось.
+    .to(
+      all(stack, "[data-hero-still]"),
+      { scale: 3, duration: 0.32, ease: "power2.in" },
+      0,
+    )
+    .to(all(stack, "[data-hero-still]"), { opacity: 0, duration: 0.16 }, 0.16)
     .fromTo(next, { opacity: 0 }, { opacity: 1, duration: 0.06 }, 0.4)
     .fromTo(
       next,

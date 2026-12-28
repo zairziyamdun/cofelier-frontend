@@ -1,5 +1,7 @@
 import { BufferAttribute, BufferGeometry, MathUtils } from "three";
 
+import { type Pause, sliced } from "./pace";
+
 // Половины длины, ширины и толщины зерна: одна сторона плоская, другая — спинка.
 const LENGTH = 1;
 const WIDTH = 0.7;
@@ -17,9 +19,15 @@ const grooveAt = (x: number) =>
  * Кофейное зерно формулой, без файла модели: длинная ось — X, борозда
  * смотрит в +Y. Атрибут crease — близость к борозде, по нему материал
  * красит края и светлую плёнку внутри; gap — расстояние до борозды со
- * знаком, по нему зерно раскрывается на две половины.
+ * знаком, по нему зерно раскрывается на две половины. Считается кусками:
+ * у подробного зерна десятки тысяч граней.
  */
-export function createBeanGeometry(rings: number, segments: number) {
+export async function createBeanGeometry(
+  rings: number,
+  segments: number,
+  pause: Pause,
+) {
+  const slice = sliced(pause);
   const positions: number[] = [];
   const crease: number[] = [];
   const gap: number[] = [];
@@ -59,6 +67,7 @@ export function createBeanGeometry(rings: number, segments: number) {
 
   push(-1, 0, 0);
   for (let ring = 1; ring < rings; ring += 1) {
+    if (slice.due()) await slice.rest();
     const x = -Math.cos((ring / rings) * Math.PI);
     const radius = Math.pow(1 - Math.pow(Math.abs(x), 2.25), 0.5);
     for (let segment = 0; segment < segments; segment += 1) {
@@ -73,6 +82,7 @@ export function createBeanGeometry(rings: number, segments: number) {
   const at = (ring: number, segment: number) =>
     1 + (ring - 1) * segments + (segment % segments);
   for (let segment = 0; segment < segments; segment += 1) {
+    if (slice.due()) await slice.rest();
     index.push(0, at(1, segment + 1), at(1, segment));
     index.push(last, at(rings - 1, segment), at(rings - 1, segment + 1));
     for (let ring = 1; ring < rings - 1; ring += 1) {
@@ -93,6 +103,7 @@ export function createBeanGeometry(rings: number, segments: number) {
   );
   geometry.setAttribute("gap", new BufferAttribute(new Float32Array(gap), 1));
   geometry.setIndex(index);
+  await pause();
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
   return geometry;

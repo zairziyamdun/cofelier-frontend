@@ -37,6 +37,7 @@ export function HomeMotion({ children }: { children: ReactNode }) {
     <main
       ref={ref}
       data-studio
+      data-world="waiting"
       className="dark relative isolate -mt-[calc(6.5rem+1px)] flex-1 bg-background text-foreground sm:-mt-[calc(4rem+1px)]"
     >
       {/* Общий фон: темнота и один луч на всю страницу. Прилипает к экрану,

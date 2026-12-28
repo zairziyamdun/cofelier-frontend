@@ -19,6 +19,7 @@ import { createBeanMaterial } from "./bean-material";
 import { createCup } from "./cup";
 import { createDripper, DRIPPER_BED } from "./dripper";
 import { createGrounds } from "./grounds";
+import type { Pause } from "./pace";
 import { MIDDLE, NEAR, seeded, SHADOW, StudioScene } from "./studio-scene";
 
 type Drop = {
@@ -52,8 +53,8 @@ export class WorkshopField extends StudioScene {
   private readonly dummy = new Object3D();
   private readonly rains: Rain[] = [];
   private readonly shot: (typeof WORKSHOP_SHOTS)[Layout];
-  private readonly cup: ReturnType<typeof createCup>;
-  private readonly dripper?: ReturnType<typeof createDripper>;
+  private cup?: ReturnType<typeof createCup>;
+  private dripper?: ReturnType<typeof createDripper>;
   private grounds?: ReturnType<typeof createGrounds>;
   private whole?: Mesh;
   private caster?: Mesh;
@@ -68,20 +69,18 @@ export class WorkshopField extends StudioScene {
     super(canvas, fogColor, animated, true, light);
     this.shot = WORKSHOP_SHOTS[layout];
     this.hasFar = false;
-    this.cup = createCup(this.noise);
-    if (!light) this.dripper = createDripper(this.noise);
   }
 
-  protected build() {
+  protected async build(pause: Pause) {
     const { shot, roast, grind } = this;
     const random = seeded(73);
 
     const material = createBeanMaterial(this.noise, { roast, grind });
     const small = createBeanMaterial(this.noise, { roast });
     const fine = this.light
-      ? createBeanGeometry(90, 110)
-      : createBeanGeometry(130, 160);
-    const rough = createBeanGeometry(30, 36);
+      ? await createBeanGeometry(90, 110, pause)
+      : await createBeanGeometry(130, 160, pause);
+    const rough = await createBeanGeometry(30, 36, pause);
     this.disposables.push(material, small, fine, rough);
 
     this.whole = new Mesh(fine, material);
@@ -127,6 +126,7 @@ export class WorkshopField extends StudioScene {
       });
     }
 
+    await pause();
     this.grounds = createGrounds({
       source: rough.getAttribute("position").array,
       count: shot.grains,
@@ -141,7 +141,9 @@ export class WorkshopField extends StudioScene {
     this.scene.add(this.grounds.mesh);
     this.disposables.push(...this.grounds.disposables);
 
+    await pause();
     // Чашка ждёт ровно на экран ниже: камера приходит к ней со страницей.
+    this.cup = createCup(this.noise);
     const { group, disposables } = this.cup;
     group.scale.setScalar(shot.cup.scale);
     const floorShape = new PlaneGeometry(14, 9);
@@ -157,8 +159,10 @@ export class WorkshopField extends StudioScene {
     this.scene.add(group);
     this.disposables.push(...disposables, floorShape, floorShadow);
 
-    const { dripper } = this;
-    if (dripper) {
+    if (!this.light) {
+      await pause();
+      const dripper = createDripper(this.noise);
+      this.dripper = dripper;
       dripper.group.position.set(shot.cup.x, shot.dripper.y - this.screen, 0);
       dripper.group.scale.setScalar(shot.dripper.scale);
       this.scene.add(dripper.group);
@@ -240,19 +244,21 @@ export class WorkshopField extends StudioScene {
 
     this.grounded = q > 1;
     this.moveLight(-down);
-    this.cup.group.visible = q > 1;
     // На низком экране шапка и заголовок занимают большую долю кадра —
     // чашка под ними встаёт ниже.
     const { lower } = shot.cup;
     const sink = lower * clamp((812 - this.height) / 244, 0, 1);
-    this.cup.group.position.set(shot.cup.x, shot.cup.y - sink - this.screen, 0);
     if (this.dripper) this.dripper.group.visible = q > 0.98;
-    if (q > 1) this.cup.update({ ...this.pouring(q), time });
+    const { cup } = this;
+    if (!cup) return;
+    cup.group.visible = q > 1;
+    cup.group.position.set(shot.cup.x, shot.cup.y - sink - this.screen, 0);
+    if (q > 1) cup.update({ ...this.pouring(q, cup.group.position.y), time });
   }
 
-  private pouring(q: number) {
+  private pouring(q: number, cupY: number) {
     if (!this.dripper) return { top: 0, fill: 1, reach: 0, flow: 0 };
-    const from = this.dripper.group.position.y - this.cup.group.position.y;
+    const from = this.dripper.group.position.y - cupY;
     return {
       top: from / this.shot.cup.scale,
       fill: during(CUP.fill, q),

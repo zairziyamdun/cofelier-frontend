@@ -2,9 +2,13 @@ import { MOTION_OK, ScrollTrigger } from "@/shared/lib/gsap";
 
 import type { Layout } from "../config/shots";
 
+import { createPace } from "./pace";
 import type { StudioScene } from "./studio-scene";
 
 type NetworkInformation = { saveData?: boolean };
+
+/** Сколько всего сборка на телефоне ждёт, пока страницу листают, мс. */
+const PATIENCE = 2500;
 
 type SceneOptions = {
   create: (
@@ -16,6 +20,8 @@ type SceneOptions = {
       light: boolean;
     },
   ) => StudioScene;
+  /** Предмет сбоку от текста, а не под заголовком. */
+  side: boolean;
   /** Отрезок прокрутки, который ведёт сцену. */
   range: ScrollTrigger.StaticVars;
   /** Кадр, который показываем, если анимации отключены. */
@@ -40,6 +46,7 @@ export function mountScene(
   wrap: HTMLElement,
   {
     create,
+    side,
     range,
     still = 0,
     moment,
@@ -54,9 +61,8 @@ export function mountScene(
   if (connection?.saveData) return;
 
   const animated = window.matchMedia(MOTION_OK).matches;
-  // Решает форма экрана, а не ширина: сбоку предмету есть место и на
-  // телефоне, повёрнутом набок, а на вертикальном планшете ему там тесно.
-  const side = window.matchMedia("(min-aspect-ratio: 1/1)").matches;
+  // Палец вместо мыши — телефон или планшет: видеокарта там слабее.
+  const light = window.matchMedia("(pointer: coarse)").matches;
 
   // Холст создаём на каждый запуск: после dispose его WebGL-контекст потерян
   // навсегда, и повторный монтаж (StrictMode) на том же холсте не рисует.
@@ -70,8 +76,7 @@ export function mountScene(
       fogColor: getComputedStyle(wrap).getPropertyValue("--night").trim(),
       animated,
       layout: side ? "side" : "center",
-      // Палец вместо мыши — телефон или планшет: видеокарта там слабее.
-      light: window.matchMedia("(pointer: coarse)").matches,
+      light,
     });
   } catch {
     canvas.remove();
@@ -120,21 +125,25 @@ export function mountScene(
   } else scene.setScroll(still);
 
   let cancelled = false;
+  const { pause, stop } = createPace(light ? PATIENCE : 0);
   const prepare = async () => {
-    await scene.load();
+    await scene.load(pause);
     if (cancelled) return;
     resize();
-    if (animated) await scene.warmUp(warmUp);
+    if (animated) await scene.warmUp(warmUp, pause);
     if (cancelled) return;
     ready = true;
     sync();
     onReady();
   };
   // При ошибке блок остаётся пустым: сцена — украшение.
-  prepare().catch(() => undefined);
+  prepare()
+    .catch(() => undefined)
+    .finally(stop);
 
   return () => {
     cancelled = true;
+    stop();
     trigger?.kill();
     window.removeEventListener("pointermove", onPointer);
     document.removeEventListener("visibilitychange", sync);
