@@ -18,6 +18,8 @@ type GroundsOptions = {
   random: () => number;
   grind: { value: number };
   noise: Data3DTexture;
+  /** Высота падения струи. */
+  fall: number;
 };
 
 const VERTEX = /* glsl */ `
@@ -27,6 +29,8 @@ uniform float uGrind;
 uniform float uTime;
 uniform mat4 uBean;
 uniform float uSize;
+uniform float uFall;
+uniform float uDrain;
 ${BEAN_NOISE}
 mat3 spin(vec3 angle) {
   vec3 s = sin(angle);
@@ -43,9 +47,10 @@ vec4 millAt(vec3 center) {
   float angle = aSeed.x * 6.2832 + uTime * 0.9 + ring * ring * 7.0;
   float radius = mix(0.05, 0.82, pow(1.0 - ring, 1.25)) * (0.45 + 0.55 * aSeed.y);
   vec3 place = vec3(cos(angle) * radius, 0.55 - 1.05 * ring + (aSeed.w - 0.5) * 0.12, sin(angle) * radius);
-  place.y -= fall * (0.6 + 2.6 * fall);
-  // На краях пути крошка мельчает: круг замыкается незаметно.
-  float size = smoothstep(0.0, 0.08, path) * smoothstep(1.0, 0.92, path);
+  place.y -= fall * (0.6 + (uFall - 0.6) * fall);
+  // Появляется крошка из точки, а пропадает уже в фильтре: круг незаметен.
+  float size = smoothstep(0.0, 0.08, path) * smoothstep(1.0, 0.985, path)
+    * step(uDrain, aSeed.w);
   return vec4(center + place * uSize, size);
 }
 `;
@@ -76,6 +81,7 @@ export function createGrounds({
   random,
   grind,
   noise,
+  fall,
 }: GroundsOptions) {
   const chip = new IcosahedronGeometry(1, 0);
   const position = chip.getAttribute("position");
@@ -114,6 +120,8 @@ export function createGrounds({
     uTime: { value: 0 },
     uBean: { value: new Matrix4() },
     uSize: { value: 1 },
+    uFall: { value: fall },
+    uDrain: { value: 0 },
   };
   const material = new MeshStandardMaterial({
     roughness: 0.85,

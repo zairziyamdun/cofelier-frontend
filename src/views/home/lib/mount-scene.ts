@@ -15,6 +15,8 @@ type SceneOptions = {
   range: ScrollTrigger.StaticVars;
   /** Кадр, который показываем, если анимации отключены. */
   still?: number;
+  /** Перевод доли прокрутки в момент сцены; без него — сама доля. */
+  moment?: (progress: number) => number;
   /** На каком конце отрезка в кадре пусто: там сцену не рисуем совсем. */
   empty: 0 | 1;
   onProgress?: (progress: number, canvas: HTMLCanvasElement) => void;
@@ -28,17 +30,24 @@ type SceneOptions = {
  */
 export function mountScene(
   wrap: HTMLElement,
-  { create, range, still = 0, empty, onProgress, onReady }: SceneOptions,
+  {
+    create,
+    range,
+    still = 0,
+    moment,
+    empty,
+    onProgress,
+    onReady,
+  }: SceneOptions,
 ) {
   const connection = (navigator as { connection?: NetworkInformation })
     .connection;
   if (connection?.saveData) return;
 
   const animated = window.matchMedia(MOTION_OK).matches;
-  // Вертикальный планшет — тот же кадр, что на телефоне: сбоку зерну тесно.
-  const side = window.matchMedia(
-    "(min-width: 768px) and (min-aspect-ratio: 1/1)",
-  ).matches;
+  // Решает форма экрана, а не ширина: сбоку предмету есть место и на
+  // телефоне, повёрнутом набок, а на вертикальном планшете ему там тесно.
+  const side = window.matchMedia("(min-aspect-ratio: 1/1)").matches;
 
   // Холст создаём на каждый запуск: после dispose его WebGL-контекст потерян
   // навсегда, и повторный монтаж (StrictMode) на том же холсте не рисует.
@@ -91,7 +100,7 @@ export function mountScene(
     trigger = ScrollTrigger.create({
       ...range,
       onUpdate: ({ progress }) => {
-        scene.setScroll(progress);
+        scene.setScroll(moment ? moment(progress) : progress);
         blank = progress === empty;
         onProgress?.(progress, canvas);
         sync();

@@ -36,7 +36,7 @@ export function setupHomeMotion(root: HTMLElement) {
       heroIntro(root);
       splitHeadings(root);
       reveals(root);
-      orderLine(root);
+      cupStory(root);
       const cleanMagnetic = finePointer
         ? magnetic(root, "[data-magnetic]")
         : undefined;
@@ -99,14 +99,13 @@ function heroIntro(root: HTMLElement) {
   });
 }
 
-// Луч общий на всю страницу. После «Мастерской» он слабеет: дальше в центре
-// экрана текст, и яркий свет под ним мешал бы читать.
+// Луч общий на всю страницу. К подвалу он слабеет: там мелкий текст.
 function beamFade(root: HTMLElement) {
   const beam = root.querySelector("[data-studio-beam]");
   const workshop = root.querySelector("[data-workshop]");
   if (!beam || !workshop) return;
   gsap.to(beam, {
-    opacity: 0.45,
+    opacity: 0.35,
     ease: "none",
     scrollTrigger: {
       trigger: workshop,
@@ -222,7 +221,7 @@ function workshopStory(root: HTMLElement) {
   const timeline = gsap.timeline({
     defaults: { ease: "none" },
     scrollTrigger: {
-      ...workshopRange(section),
+      ...workshopRange(section, "workshop"),
       scrub: true,
       onUpdate: ({ progress }) => {
         root.toggleAttribute("data-drinks-gone", progress > WORKSHOP.leave[1]);
@@ -299,40 +298,41 @@ function reveals(root: HTMLElement) {
   });
 }
 
-// Линия между шагами заказа «прорисовывается», шаги загораются по очереди.
-function orderLine(root: HTMLElement) {
-  const list = root.querySelector<HTMLElement>("[data-order]");
-  const line = list?.querySelector("[data-order-line]");
-  if (!list || !line) return;
+// «Ваша чашка» приезжает снизу, как обычная прокрутка: «Помол» уходит вверх
+// с той же скоростью, с какой спускается камера. Потом кофе прибывает, а
+// вместе с ним — шаги заказа.
+function cupStory(root: HTMLElement) {
+  const section = root.querySelector<HTMLElement>("[data-workshop]");
+  const order = section?.querySelector<HTMLElement>("[data-order]");
+  if (!section || !order) return;
 
-  gsap.fromTo(
-    line,
-    { scaleY: 0 },
-    {
-      scaleY: 1,
-      ease: "none",
-      scrollTrigger: {
-        trigger: list,
-        start: "top 70%",
-        end: "bottom 55%",
-        scrub: true,
-      },
-    },
+  gsap.to(all(section, "[data-beat]").slice(-1), {
+    y: "-100svh",
+    ease: "none",
+    scrollTrigger: { ...workshopRange(section, "descent"), scrub: true },
+  });
+
+  const timeline = gsap.timeline({
+    defaults: { ease: "none" },
+    scrollTrigger: { ...workshopRange(section, "pour"), scrub: true },
+  });
+  timeline.fromTo(
+    order.querySelector("[data-order-line]"),
+    { scaleY: 0.12 },
+    { scaleY: 1, duration: 0.8 },
+    0,
   );
-
-  for (const step of all(list, "[data-order-step]")) {
-    gsap.from(step, {
-      autoAlpha: 0.25,
-      x: 24,
-      duration: 0.8,
-      ease: "power3.out",
-      scrollTrigger: {
-        trigger: step,
-        start: "top 68%",
-        toggleActions: "play none none reverse",
-      },
-    });
-  }
+  // Первый шаг горит сразу: заказать можно, не дожидаясь полной чашки.
+  all(order, "[data-order-step]").forEach((step, index) => {
+    if (index === 0) return;
+    timeline.fromTo(
+      step,
+      { opacity: 0.45 },
+      { opacity: 1, duration: 0.15 },
+      index * 0.33 - 0.05,
+    );
+  });
+  timeline.set({}, {}, 1);
 }
 
 // «Магнитные» кнопки тянутся к курсору — только для мыши. Селектор свой у

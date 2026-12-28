@@ -3,6 +3,8 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Кадр шире, чем выше: 3D сбоку от текста. То же условие — в mount-scene. */
+@custom-variant wide (@media (min-aspect-ratio: 1/1));
 
 /* Бренд Cofelier */
 :root {
@@ -152,17 +154,20 @@ body:has([data-hero]) [data-site-header] {
 
 /* Первые три сцены лежат стопкой и прилипают к экрану. Длины — в сотых
    высоты экрана: --passage — проход сквозь зерно, --exit — пока напитки
-   уходят под сыплющимся зерном, --workshop — вся «Мастерская». Включает
+   уходят под сыплющимся зерном, --workshop — «Мастерская», --cup — спуск к
+   чашке (ровно экран) и пока она наполняется. Включает
    lib/home-motion; без него или при reduced motion это обычные секции. */
 [data-world="stacked"] {
   --passage: 75;
   --exit: 45;
   --workshop: 270;
+  --cup: 160;
 
   @media (width >= 48rem) {
     --passage: 95;
     --exit: 55;
     --workshop: 330;
+    --cup: 175;
   }
 
   /* Напитки не влезли в экран: их долистывают, а не держат на месте. */
@@ -208,7 +213,6 @@ body:has([data-hero]) [data-site-header] {
 
   [data-workshop] {
     z-index: 10;
-    height: calc((100 + var(--workshop)) * 1svh);
     margin-top: calc((100 + var(--exit)) * -1svh);
   }
 
@@ -219,11 +223,35 @@ body:has([data-hero]) [data-site-header] {
     overflow: clip;
   }
 
+  /* «Ваша чашка» въезжает снизу на тот же кадр и стоит, пока льётся кофе. */
+  [data-order] {
+    position: sticky;
+    top: 0;
+    margin-top: calc(var(--workshop) * 1svh);
+  }
+
+  [data-workshop]::after {
+    display: block;
+    height: calc((var(--cup) - 100) * 1svh);
+    content: "";
+  }
+
   [data-beat] {
     position: absolute;
     inset: 0;
     min-height: 0;
   }
+}
+
+/* Подвал главной лежит на том же фоне: он продолжает последний кадр. Где
+   фон студии кончается раньше подвала, под ними тоже темно. */
+body:has([data-studio]) {
+  background: var(--night);
+}
+
+[data-studio] ~ footer {
+  position: relative;
+  background: transparent;
 }
 
 /* Направленный луч из правого верхнего угла — тот же свет, что в 3D-сцене. */

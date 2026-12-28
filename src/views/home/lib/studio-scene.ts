@@ -63,12 +63,16 @@ export abstract class StudioScene {
   protected readonly noise = createBeanNoise();
   protected readonly disposables: { dispose(): void }[] = [this.noise];
   protected time = 0;
+  /** Высота холста на странице, px. */
+  protected height = 0;
   /** Прокрутка и курсор, сглаженные: сцена догоняет их, а не прыгает. */
   protected scroll = 0;
   protected readonly look = { x: 0, y: 0 };
   /** Есть ли что рисовать на размытых планах. */
   protected blurred = true;
   protected hasFar = true;
+  /** Предмет стоит на полу и отбрасывает тень туда, а не на стену. */
+  protected grounded = false;
 
   private readonly wall = new Mesh(new PlaneGeometry(40, 24), this.shadow);
   private readonly key = new DirectionalLight(0xffdfb8, 6.5);
@@ -157,6 +161,7 @@ export abstract class StudioScene {
     this.ratio = Math.min(this.ratio, Math.sqrt(MAX_PIXELS / (width * height)));
     this.renderer.setPixelRatio(this.ratio);
     this.renderer.setSize(width, height, false);
+    this.height = height;
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.farFocus.resize(this.camera.aspect);
@@ -195,6 +200,12 @@ export abstract class StudioScene {
     this.renderer.forceContextLoss();
   }
 
+  /** Свет едет за камерой: тени хватает точности только рядом с кадром. */
+  protected moveLight(y: number) {
+    this.key.position.copy(KEY_POSITION).y += y;
+    this.key.target.position.y = y;
+  }
+
   private tick = (now: number) => {
     if (!this.running) return;
     this.frame = requestAnimationFrame(this.tick);
@@ -228,7 +239,7 @@ export abstract class StudioScene {
     // считают. На размытом плане главного зерна нет — не будет и его тени.
     if (this.key.castShadow) {
       this.wall.visible = this.shadow.opacity > 0.01;
-      renderer.shadowMap.needsUpdate = this.wall.visible;
+      renderer.shadowMap.needsUpdate = this.wall.visible || this.grounded;
     }
     renderer.render(scene, camera);
     if (this.blurred) this.nearFocus.render(renderer, scene, camera);

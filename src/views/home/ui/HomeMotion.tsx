@@ -36,10 +36,12 @@ export function HomeMotion({ children }: { children: ReactNode }) {
     // dark: вся главная — одна тёмная студия, токены shadcn берутся тёмные.
     <main
       ref={ref}
+      data-studio
       className="dark relative isolate -mt-[calc(6.5rem+1px)] flex-1 bg-background text-foreground sm:-mt-[calc(4rem+1px)]"
     >
       {/* Общий фон: темнота и один луч на всю страницу. Прилипает к экрану,
-          секции над ним прозрачные — между ними нет швов. */}
+          секции над ним прозрачные — между ними нет швов. Внизу
+          он заходит и под подвал (globals.css). */}
       <div
         aria-hidden="true"
         className="pointer-events-none sticky top-0 -z-10 -mb-[100lvh] h-lvh overflow-hidden"

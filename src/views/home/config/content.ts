@@ -47,18 +47,15 @@ export const workshop = {
 } as const;
 
 export const order = {
+  eyebrow: "Ваша чашка",
   title: "Закажите заранее",
   text: "Без регистрации: оплатите на сайте и получите код, по которому заберёте кофе.",
   cta: { href: "/menu", label: "Выбрать в меню" },
+  /** Адрес кофейни — ссылкой на карту. */
+  visit: { href: "/contacts" },
   steps: [
     "Выберите напитки и десерты в меню",
     "Оплатите и получите код",
     "Назовите код у стойки и заберите заказ",
   ],
-} as const;
-
-export const visit = {
-  eyebrow: "Мастерская открыта",
-  title: "Заходите на чашку",
-  cta: { href: "/contacts", label: "Контакты и карта" },
 } as const;
