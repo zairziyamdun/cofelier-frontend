@@ -3,8 +3,23 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
-/* Кадр шире, чем выше: 3D сбоку от текста. То же условие — в mount-scene. */
+/* Кадр шире, чем выше: 3D сбоку от текста. То же условие — в
+   views/home/lib/use-side. */
 @custom-variant wide (@media (min-aspect-ratio: 1/1));
+/* Сцены главной лежат стопкой. С сервера страница приходит с "waiting", и
+   стопка готова до скрипта: иначе секции складывались бы уже на глазах.
+   "stacked" ставит lib/home-motion — в том числе старым браузерам, которые не
+   знают условия scripting. Без JS и при reduced motion секции идут подряд. */
+@custom-variant stacked {
+  &[data-world="stacked"] {
+    @slot;
+  }
+  @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    &[data-world="waiting"] {
+      @slot;
+    }
+  }
+}
 
 /* Бренд Cofelier */
 :root {
@@ -50,11 +65,11 @@
   --sidebar-ring: var(--copper);
 }
 
-/* Шапка тёмных страниц (главная, путь заказа) лежит поверх фона-студии и
-   берёт те же цвета. Next прячет прошлую страницу через display: none, а не
-   убирает — такая не в счёт. */
+/* Весь сайт тёмный, и шапка берёт цвета студии. Узнаём сайт по шапке: она
+   приходит раньше страницы, и светлый экран не мелькает. Next прячет прошлую
+   страницу через display: none, а не убирает — такая не в счёт. */
 .dark,
-body:has([data-studio]:not([style*="display: none"])) [data-site-header] {
+body:has([data-site-header]:not([style*="display: none"])) [data-site-header] {
   /* На тёмном медь светлее: карамель читается, а не проваливается. */
   --copper: #bb8045;
   --charcoal: #1c1915;
@@ -158,110 +173,188 @@ body:has([data-studio]:not([style*="display: none"])) [data-site-header] {
    высоты экрана: --passage — проход сквозь зерно, --exit — пока напитки
    уходят под сыплющимся зерном, --tall — на сколько напитки выше экрана
    (меряет home-motion), --workshop — «Мастерская», --cup — спуск к чашке
-   (сто) и пока она наполняется. Включает
-   lib/home-motion; без него или при reduced motion это обычные секции. */
-[data-world="stacked"] {
-  --passage: 75;
-  --exit: 45;
-  --tall: 0;
-  --spill: 0;
-  --workshop: 270;
-  --cup: 160;
+   (сто) и пока она наполняется. */
+[data-world] {
+  @variant stacked {
+    --passage: 75;
+    --exit: 45;
+    --tall: 0;
+    --spill: 0;
+    --workshop: 270;
+    --cup: 160;
 
-  @media (width >= 48rem) {
-    --passage: 95;
-    --exit: 55;
-    --workshop: 330;
-    --cup: 175;
-  }
-
-  /* На телефоне чашка приходит полной: ждать, пока нальётся, не нужно. */
-  @media (pointer: coarse) {
-    --cup: 130;
-  }
-
-  [data-passage] {
-    display: grid;
-
-    > * {
-      grid-area: 1 / 1;
-      min-width: 0;
+    @media (width >= 48rem) {
+      --passage: 95;
+      --exit: 55;
+      --workshop: 330;
+      --cup: 175;
     }
 
-    > [data-hero] {
-      z-index: 10;
-      pointer-events: none;
+    /* На телефоне чашка приходит полной: ждать, пока нальётся, не нужно. */
+    @media (pointer: coarse) {
+      --cup: 130;
+    }
 
-      a {
-        pointer-events: auto;
+    [data-passage] {
+      display: grid;
+
+      > * {
+        grid-area: 1 / 1;
+        min-width: 0;
+      }
+
+      > [data-hero] {
+        z-index: 10;
+        pointer-events: none;
+
+        a {
+          pointer-events: auto;
+        }
+      }
+
+      /* Прилипшему кадру нужен запас прокрутки внутри секции. */
+      > [data-popular]::after {
+        display: block;
+        height: calc((var(--passage) + var(--tall) + var(--exit)) * 1svh);
+        content: "";
       }
     }
 
-    /* Прилипшему кадру нужен запас прокрутки внутри секции. */
-    > [data-popular]::after {
-      display: block;
-      height: calc((var(--passage) + var(--tall) + var(--exit)) * 1svh);
-      content: "";
+    [data-passage-next] {
+      position: sticky;
+      top: 0;
+      transform-origin: 60% 60%;
+    }
+
+    [data-passage]:not([data-arrived]) [data-passage-next],
+    &[data-drinks-gone] [data-passage-next] {
+      pointer-events: none;
+    }
+
+    [data-workshop] {
+      z-index: 10;
+      display: grid;
+      align-items: start;
+      min-height: calc((100 + var(--workshop) + var(--cup)) * 1svh);
+      margin-top: calc((100 + var(--tall) + var(--exit)) * -1svh);
+      /* Заказ выше экрана: его низ едет вместе с чашкой, а не поверх неё. */
+      margin-bottom: calc(var(--spill) * 1px);
+
+      > * {
+        grid-area: 1 / 1;
+        min-width: 0;
+      }
+    }
+
+    [data-workshop-stage] {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+      overflow: clip;
+    }
+
+    /* «Ваша чашка» ждёт в том же кадре: текст проступает, когда к чашке
+       спустилась камера. Ехать вместе с прокруткой ему нельзя — 3D на
+       телефоне отстаёт от неё, и чашка прыгала бы. */
+    [data-order] {
+      position: sticky;
+      top: 0;
+      align-items: flex-start;
+      height: 100svh;
+    }
+
+    [data-workshop]:not([data-order-here]) [data-order] {
+      pointer-events: none;
+    }
+
+    [data-beat] {
+      position: absolute;
+      inset: 0;
+      min-height: 0;
     }
   }
+}
 
-  [data-passage-next] {
-    position: sticky;
-    top: 0;
-    transform-origin: 60% 60%;
-  }
-
-  [data-passage]:not([data-arrived]) [data-passage-next],
-  &[data-drinks-gone] [data-passage-next] {
-    pointer-events: none;
-  }
-
-  [data-workshop] {
-    z-index: 10;
-    display: grid;
-    align-items: start;
-    min-height: calc((100 + var(--workshop) + var(--cup)) * 1svh);
-    margin-top: calc((100 + var(--tall) + var(--exit)) * -1svh);
-    /* Заказ выше экрана: его низ едет вместе с чашкой, а не поверх неё. */
-    margin-bottom: calc(var(--spill) * 1px);
-
-    > * {
-      grid-area: 1 / 1;
-      min-width: 0;
+/* Шаги «Мастерской» и заказ лежат стопкой: до своей настройки — скрыты. */
+[data-world]:not([data-story]) {
+  @variant stacked {
+    [data-beat-part],
+    [data-order-part] {
+      opacity: 0;
     }
   }
+}
 
-  [data-workshop-stage] {
-    position: sticky;
-    top: 0;
-    height: 100svh;
-    overflow: clip;
+/* Пока скрипт не загрузился, начало прокрутки ведёт сам браузер — те же
+   отрезки, что в passage() из lib/home-motion. Где он так не умеет, первый
+   экран просто стоит на месте. */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  [data-world="waiting"] {
+    --p: calc(var(--passage) * 0.86svh);
+
+    [data-passage-next] {
+      opacity: 0;
+    }
+
+    @supports (animation-timeline: scroll(root)) {
+      [data-hero-exit],
+      [data-hero-still],
+      [data-passage-next] {
+        /* Не одной строкой animation: сборщик сократил бы её до none. */
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: scroll(root);
+      }
+
+      [data-hero-exit] {
+        animation-name: hero-exit;
+        animation-range: calc(var(--p) * 0.02) calc(var(--p) * 0.32);
+      }
+
+      [data-hero-still] {
+        animation-name: still-exit;
+        animation-range: 0px calc(var(--p) * 0.32);
+      }
+
+      [data-passage-next] {
+        animation-name: drinks-enter;
+        animation-range: calc(var(--p) * 0.4) var(--p);
+      }
+    }
   }
+}
 
-  /* «Ваша чашка» ждёт в том же кадре: текст проступает, когда к чашке
-     спустилась камера. Ехать вместе с прокруткой ему нельзя — 3D на
-     телефоне отстаёт от неё, и чашка прыгала бы. */
-  [data-order] {
-    position: sticky;
-    top: 0;
-    align-items: flex-start;
-    height: 100svh;
+@keyframes hero-exit {
+  to {
+    opacity: 0;
+    transform: translateY(-9svh);
   }
+}
 
-  [data-workshop]:not([data-order-here]) [data-order] {
-    pointer-events: none;
+@keyframes still-exit {
+  50% {
+    opacity: 1;
+    transform: scale(1.48);
   }
+  to {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
 
-  [data-beat] {
-    position: absolute;
-    inset: 0;
-    min-height: 0;
+@keyframes drinks-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  10% {
+    opacity: 1;
   }
 }
 
 /* Подвал тёмной страницы лежит на том же фоне: он продолжает последний кадр. Где
    фон студии кончается раньше подвала, под ними тоже темно. */
-body:has([data-studio]:not([style*="display: none"])) {
+body:has([data-site-header]:not([style*="display: none"])) {
   background: var(--night);
 }
 
@@ -417,7 +510,7 @@ body:has([data-studio]:not([style*="display: none"])) {
 }
 
 /* Шапка тёмных страниц — с подложкой; на главной в самом верху прозрачная. */
-body:has([data-studio]:not([style*="display: none"])) [data-site-header] {
+body:has([data-site-header]:not([style*="display: none"])) [data-site-header] {
   color: var(--foreground);
   border-color: transparent;
   background: transparent;
