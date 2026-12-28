@@ -339,11 +339,24 @@ body:has([data-studio]) {
   [data-preloader="loading"] {
     animation: preloader-off 0s 8s forwards;
   }
+
+  /* Пока скрипт не пришёл, Tab не должен попадать на ссылки под
+     прелоадером; дальше их закрывает lib/cover-page. */
+  body:has([data-preloader="loading"]) :is(a, button) {
+    visibility: hidden;
+    animation: preloader-links 0s 8s forwards;
+  }
 }
 
 @keyframes preloader-off {
   to {
     visibility: hidden;
+  }
+}
+
+@keyframes preloader-links {
+  to {
+    visibility: visible;
   }
 }
 

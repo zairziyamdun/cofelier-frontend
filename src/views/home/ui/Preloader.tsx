@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { cn } from "@/shared/lib/utils";
 import { LogoMark } from "@/shared/ui/logo";
 
+import { coverPage } from "../lib/cover-page";
 import {
   isHomeOpened,
   isSlowStart,
@@ -32,6 +33,12 @@ export function Preloader() {
     isHomeOpened() ? "gone" : "loading",
   );
   const [fill, setFill] = useState(0);
+  const ref = useRef<HTMLDivElement>(null);
+  const covering = phase === "loading" || phase === "full";
+
+  useEffect(() => {
+    if (covering && ref.current) return coverPage(ref.current);
+  }, [covering]);
 
   useEffect(() => {
     if (isHomeOpened()) return;
@@ -77,6 +84,7 @@ export function Preloader() {
   );
   return (
     <div
+      ref={ref}
       data-preloader={phase}
       role="status"
       className={cn(
