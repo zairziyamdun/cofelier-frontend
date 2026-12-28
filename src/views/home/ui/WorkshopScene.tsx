@@ -6,6 +6,7 @@ import { cn } from "@/shared/lib/utils";
 
 import { mountScene } from "../lib/mount-scene";
 import { storyMoment } from "../lib/story-moment";
+import { useSide } from "../lib/use-side";
 import { WorkshopField } from "../lib/workshop-field";
 import { storyLength, workshopRange } from "../lib/workshop-range";
 
@@ -17,11 +18,13 @@ const WARM_UP = [0.15, 0.55, 0.85, 1.5, 2.6];
 export default function WorkshopScene() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
+  const side = useSide();
 
   useEffect(() => {
     const wrap = wrapRef.current;
     if (!wrap) return;
-    return mountScene(wrap, {
+    const clean = mountScene(wrap, {
+      side,
       create: (canvas, { fogColor, animated, layout, light }) =>
         new WorkshopField(canvas, fogColor, animated, layout, light),
       range: workshopRange(wrap),
@@ -31,7 +34,12 @@ export default function WorkshopScene() {
       empty: 0,
       onReady: () => setReady(true),
     });
-  }, []);
+    // Повернули телефон — у сцены другая расстановка, собираем её заново.
+    return () => {
+      setReady(false);
+      clean?.();
+    };
+  }, [side]);
 
   return (
     <div

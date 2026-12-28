@@ -1,6 +1,7 @@
 import {
   ACESFilmicToneMapping,
   AmbientLight,
+  type Data3DTexture,
   DirectionalLight,
   Fog,
   MathUtils,
@@ -16,7 +17,10 @@ import {
 } from "three";
 
 import { createBeanNoise } from "./bean-noise";
+import { compileScene } from "./compile-scene";
 import { FocusLayer } from "./focus-layer";
+import type { Pause } from "./pace";
+import { firstLevel, LEVELS, Quality } from "./quality";
 import { loadStudioLight } from "./studio-light";
 
 // Планы сцены — слои Three.js: каждый рисуется со своей резкостью.
@@ -32,6 +36,12 @@ const WALL_Z = -1.5;
 const MAX_PIXELS = 1_700_000;
 // Ключевой свет — справа сверху, как луч на фоне.
 const KEY_POSITION = new Vector3(6.5, 4.2, 4);
+
+/** Ниже этой чёткости холст заметно мутный. */
+const MIN_RATIO = 0.75;
+
+// Уровень, найденный первой сценой: вторая не подбирает его заново.
+let knownLevel: number | undefined;
 
 // Свой генератор вместо Math.random: раскладка зёрен — композиция кадра,
 // она должна быть одинаковой при каждом заходе.
@@ -57,8 +67,7 @@ export abstract class StudioScene {
     fog: false,
     depthWrite: false,
   });
-  protected readonly noise = createBeanNoise();
-  protected readonly disposables: { dispose(): void }[] = [this.noise];
+  protected readonly disposables: { dispose(): void }[] = [];
   protected time = 0;
   /** Высота холста на странице, px. */
   protected height = 0;
@@ -71,6 +80,7 @@ export abstract class StudioScene {
   /** Предмет стоит на полу и отбрасывает тень туда, а не на стену. */
   protected grounded = false;
 
+  private noiseTexture?: Data3DTexture;
   private readonly wall = new Mesh(new PlaneGeometry(40, 24), this.shadow);
   private readonly key = new DirectionalLight(0xffdfb8, 6.5);
   private readonly farFocus: FocusLayer;
@@ -79,15 +89,17 @@ export abstract class StudioScene {
   private scrollTarget = 0;
   private frame = 0;
   private lastTime = 0;
+  /** Плотность точек холста на полном качестве. */
   private ratio = 1;
-  private pace = { frames: 0, spent: 0 };
-  /** Сколько замеров подряд кадр не успевал. */
-  private late = 0;
+  private readonly quality: Quality;
+  /** Ход времени, 0…1: после картинки зерно трогается с места плавно. */
+  private flow = 1;
+  private odd = false;
   private running = false;
   private disposed = false;
   private loaded = false;
   private skipped = false;
-  private compiling: Promise<unknown> = Promise.resolve();
+  private work: Promise<unknown> = Promise.resolve();
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -109,6 +121,9 @@ export abstract class StudioScene {
       light ? 110 : 220,
       light ? [1.3] : [1, 2.1],
     );
+    const { deviceMemory } = navigator as { deviceMemory?: number };
+    this.quality = new Quality(knownLevel ?? firstLevel(light, deviceMemory));
+    if (light) this.flow = 0;
     const dpr = window.devicePixelRatio || 1;
     this.renderer = new WebGLRenderer({
       canvas,
@@ -118,7 +133,7 @@ export abstract class StudioScene {
       powerPreference: "high-performance",
     });
     this.ratio = Math.min(dpr, light ? 1.25 : 1.75);
-    this.renderer.setPixelRatio(this.ratio);
+    this.applyQuality();
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.autoClear = false;
@@ -135,44 +150,62 @@ export abstract class StudioScene {
     this.disposables.push(this.farFocus, this.nearFocus);
   }
 
-  protected abstract build(): void;
+  /** Собирает предметы по частям: между ними — pause. */
+  protected abstract build(pause: Pause): Promise<void>;
   protected abstract pose(dt: number): void;
 
-  async load(): Promise<void> {
-    // Пауза: в dev React сразу размонтирует первый экземпляр — зря не строим.
-    await new Promise((resolve) => setTimeout(resolve));
+  protected get noise() {
+    if (!this.noiseTexture) throw new Error("Шум ещё не посчитан");
+    return this.noiseTexture;
+  }
+
+  load(pause: Pause): Promise<unknown> {
+    this.work = this.assemble(pause);
+    return this.work;
+  }
+
+  // Каждый шаг короткий, между шагами — пауза: страница остаётся живой.
+  private async assemble(pause: Pause) {
+    // Пауза и для dev: React сразу размонтирует первый экземпляр.
+    await pause();
     if (this.disposed) return;
-    const light = await loadStudioLight();
-    if (this.disposed) {
-      light?.dispose();
-      return;
-    }
+    const [light, noise] = await Promise.all([
+      loadStudioLight(),
+      createBeanNoise(pause),
+    ]);
+    this.noiseTexture = noise;
+    this.disposables.push(noise);
     if (light) {
       this.scene.environment = light;
       this.disposables.push(light);
     }
-    this.build();
-    // Шейдеры компилируются в фоне: иначе первый кадр блокирует поток
-    // на десятки мс прямо во время анимаций.
+    if (this.disposed) return;
+    await this.build(pause);
     this.camera.layers.enableAll();
-    this.compiling = this.compile();
-    await this.compiling;
+    for (const texture of [noise, light]) {
+      if (this.disposed) return;
+      await pause();
+      if (texture) this.renderer.initTexture(texture);
+    }
+    await compileScene(this.renderer, this.scene, this.camera, pause, (mesh) =>
+      mesh.layers.isEnabled(MIDDLE) ? null : this.nearFocus.target,
+    );
+    if (this.disposed) return;
+    // Первый кадр — по планам: разом он загружает в видеокарту всё сразу.
+    if (this.height) {
+      this.pose(0);
+      for (const step of this.drawSteps()) {
+        step();
+        await pause();
+        if (this.disposed) return;
+      }
+    }
     this.loaded = true;
-  }
-
-  // У размытых планов своя версия шейдеров: без неё первый такой кадр
-  // останавливал прокрутку больше чем на полсекунды.
-  private async compile() {
-    const { renderer, scene, camera } = this;
-    renderer.setRenderTarget(this.nearFocus.target);
-    const blurred = renderer.compileAsync(scene, camera);
-    renderer.setRenderTarget(null);
-    await Promise.all([blurred, renderer.compileAsync(scene, camera)]);
   }
 
   // Видеокарта готовит буферы и шейдеры при первом показе предмета, и кадр
   // встаёт. Показываем всё заранее, по кадру за раз.
-  async warmUp(moments: readonly number[]) {
+  async warmUp(moments: readonly number[], pause: Pause) {
     for (const moment of moments) {
       if (this.disposed || this.running) return;
       const { scroll } = this;
@@ -180,7 +213,7 @@ export abstract class StudioScene {
       this.pose(0);
       this.draw();
       this.scroll = scroll;
-      await new Promise((resolve) => setTimeout(resolve));
+      await pause();
     }
     if (!this.disposed && !this.running) this.renderOnce();
   }
@@ -197,7 +230,7 @@ export abstract class StudioScene {
   resize(width: number, height: number) {
     if (!width || !height) return;
     this.ratio = Math.min(this.ratio, Math.sqrt(MAX_PIXELS / (width * height)));
-    this.renderer.setPixelRatio(this.ratio);
+    this.applyQuality();
     this.renderer.setSize(width, height, false);
     this.height = height;
     this.camera.aspect = width / height;
@@ -219,7 +252,7 @@ export abstract class StudioScene {
     if (this.running || !this.animated || this.disposed) return;
     this.running = true;
     this.lastTime = performance.now();
-    this.pace = { frames: -10, spent: 0 };
+    this.quality.restart();
     this.frame = requestAnimationFrame(this.tick);
   }
 
@@ -232,7 +265,7 @@ export abstract class StudioScene {
     this.stop();
     this.disposed = true;
     // Three.js падает, если убрать материалы посреди фоновой компиляции.
-    void this.compiling.finally(() => this.release());
+    void this.work.catch(() => undefined).then(() => this.release());
   }
 
   private release() {
@@ -259,14 +292,18 @@ export abstract class StudioScene {
     // Ограничение шага: после возврата на вкладку сцена не «прыгает».
     const dt = Math.min(Math.max(0, now - this.lastTime) / 1000, 1 / 20);
     this.lastTime = now;
-    if (!this.light || !still) this.keepPace(dt);
+    if ((!this.light || !still) && this.quality.frame(dt)) {
+      knownLevel = this.quality.level;
+      this.applyQuality();
+    }
     this.update(dt);
     this.draw();
   };
 
   private update(dt: number) {
     const { look, pointer } = this;
-    this.time += dt;
+    this.flow = Math.min(1, this.flow + dt / 1.5);
+    this.time += dt * this.flow;
     look.x = MathUtils.damp(look.x, pointer.x, 2.2, dt);
     look.y = MathUtils.damp(look.y, pointer.y, 2.2, dt);
     this.scroll = this.animated
@@ -276,38 +313,46 @@ export abstract class StudioScene {
   }
 
   private draw() {
+    this.renderer.setRenderTarget(null);
+    this.renderer.clear();
+    for (const step of this.drawSteps()) step();
+  }
+
+  // Планы от дальнего к ближнему.
+  private drawSteps() {
     const { renderer, scene, camera } = this;
-    renderer.setRenderTarget(null);
-    renderer.clear();
-    if (this.blurred && this.hasFar)
-      this.farFocus.render(renderer, scene, camera);
+    const steps = [() => this.drawMiddle()];
+    if (!this.blurred) return steps;
+    if (this.hasFar)
+      steps.unshift(() => this.farFocus.render(renderer, scene, camera));
+    steps.push(() => this.nearFocus.render(renderer, scene, camera));
+    return steps;
+  }
+
+  private drawMiddle() {
+    const { renderer, scene, camera } = this;
     camera.layers.set(MIDDLE);
     // Именно здесь: карта теней берёт предметы того плана, с которым её
     // считают. На размытом плане главного зерна нет — не будет и его тени.
     if (this.key.castShadow) {
       this.wall.visible = this.shadow.opacity > 0.01;
-      renderer.shadowMap.needsUpdate = this.wall.visible || this.grounded;
+      // На самом слабом устройстве тень обновляем через кадр: она мягкая и
+      // отстаёт незаметно.
+      this.odd = !this.odd;
+      const rest = this.quality.level === LEVELS.length - 1 && this.odd;
+      renderer.shadowMap.needsUpdate =
+        !rest && (this.wall.visible || this.grounded);
     }
     renderer.render(scene, camera);
-    if (this.blurred) this.nearFocus.render(renderer, scene, camera);
   }
 
-  // Слабая видеокарта не успевает — снижаем чёткость холста, а не плавность.
-  private keepPace(dt: number) {
-    const { pace } = this;
-    pace.frames += 1;
-    // Первые кадры после старта медленные всегда — по ним не судим.
-    if (pace.frames <= 0) return;
-    pace.spent += dt;
-    if (pace.frames < 24) return;
-    const average = pace.spent / pace.frames;
-    this.pace = { frames: 0, spent: 0 };
-    this.late = average < 1 / 54 ? 0 : this.late + 1;
-    // Один медленный замер — это загрузка страницы, а не слабая видеокарта.
-    if (this.late < 2 || this.ratio <= 0.75) return;
-    this.late = 0;
-    this.ratio = Math.max(0.75, this.ratio * 0.85);
-    this.renderer.setPixelRatio(this.ratio);
+  // Слабая видеокарта не успевает — снижаем чёткость холста, а не плавность
+  // (lib/quality).
+  private applyQuality() {
+    const ratio = this.ratio * LEVELS[this.quality.level];
+    this.renderer.setPixelRatio(
+      Math.max(Math.min(MIN_RATIO, this.ratio), ratio),
+    );
   }
 
   // Один направленный свет, тонкий контур сзади и почти чёрная тень.

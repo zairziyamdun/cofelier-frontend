@@ -1,5 +1,7 @@
 import { Data3DTexture, LinearFilter, RepeatWrapping } from "three";
 
+import { type Pause, sliced } from "./pace";
+
 /** Сколько клеток шума до повтора и точек на клетку. */
 const CELLS = 16;
 const DETAIL = 4;
@@ -7,10 +9,11 @@ const SIZE = CELLS * DETAIL;
 /** Наклон шума не больше 1.5 — в байт он ложится с этим запасом. */
 const SLOPE = 1.5;
 
-let data: Uint8Array<ArrayBuffer> | undefined;
+let data: Promise<Uint8Array<ArrayBuffer>> | undefined;
 
 // Случайные числа в узлах решётки, между ними — плавный переход.
-function bake() {
+async function bake(pause: Pause) {
+  const slice = sliced(pause);
   let state = 97;
   const lattice = Float32Array.from({ length: CELLS ** 3 }, () => {
     state = (state * 16807) % 2147483647;
@@ -21,10 +24,11 @@ function bake() {
   const pixels = new Uint8Array(SIZE ** 3 * 4);
   const slope = (value: number) => ((value / SLOPE) * 0.5 + 0.5) * 255;
   let offset = 0;
-  // Без массивов внутри: точек 262 тысячи, и телефон на них замирал бы.
+  // Точек 262 тысячи: без массивов внутри и с паузами, чтобы страница жила.
   const smooth = (f: number) => f * f * (3 - 2 * f);
   for (let k = 0; k < SIZE; k += 1)
-    for (let j = 0; j < SIZE; j += 1)
+    for (let j = 0; j < SIZE; j += 1) {
+      if (slice.due()) await slice.rest();
       for (let i = 0; i < SIZE; i += 1) {
         const x = Math.floor(i / DETAIL);
         const y = Math.floor(j / DETAIL);
@@ -65,6 +69,7 @@ function bake() {
         pixels[offset + 3] = value * 255;
         offset += 4;
       }
+    }
   return pixels;
 }
 
@@ -72,9 +77,9 @@ function bake() {
  * Шум для кожицы зёрен, посчитанный один раз: в rgb — наклон, в a — значение.
  * Считать его в шейдере на каждый пиксель встроенной видеокарте не по силам.
  */
-export function createBeanNoise() {
-  data ??= bake();
-  const texture = new Data3DTexture(data, SIZE, SIZE, SIZE);
+export async function createBeanNoise(pause: Pause) {
+  data ??= bake(pause);
+  const texture = new Data3DTexture(await data, SIZE, SIZE, SIZE);
   texture.minFilter = LinearFilter;
   texture.magFilter = LinearFilter;
   texture.wrapS = RepeatWrapping;
