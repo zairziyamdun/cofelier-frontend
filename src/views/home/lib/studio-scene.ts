@@ -1,17 +1,13 @@
 import {
   ACESFilmicToneMapping,
   AmbientLight,
-  BoxGeometry,
-  Color,
   DirectionalLight,
   Fog,
   MathUtils,
   Mesh,
-  MeshBasicMaterial,
   PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
-  PMREMGenerator,
   Scene,
   ShadowMaterial,
   SRGBColorSpace,
@@ -21,6 +17,7 @@ import {
 
 import { createBeanNoise } from "./bean-noise";
 import { FocusLayer } from "./focus-layer";
+import { loadStudioLight } from "./studio-light";
 
 // Планы сцены — слои Three.js: каждый рисуется со своей резкостью.
 export const MIDDLE = 0;
@@ -76,16 +73,20 @@ export abstract class StudioScene {
 
   private readonly wall = new Mesh(new PlaneGeometry(40, 24), this.shadow);
   private readonly key = new DirectionalLight(0xffdfb8, 6.5);
-  private readonly farFocus = new FocusLayer(FAR, 360, 1.1);
-  private readonly nearFocus = new FocusLayer(NEAR, 220, 2.1);
+  private readonly farFocus: FocusLayer;
+  private readonly nearFocus: FocusLayer;
   private readonly pointer = { x: 0, y: 0 };
   private scrollTarget = 0;
   private frame = 0;
   private lastTime = 0;
   private ratio = 1;
   private pace = { frames: 0, spent: 0 };
+  /** Сколько замеров подряд кадр не успевал. */
+  private late = 0;
   private running = false;
   private disposed = false;
+  private loaded = false;
+  private skipped = false;
   private compiling: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -94,7 +95,20 @@ export abstract class StudioScene {
     protected readonly animated: boolean,
     /** Нужны ли тени: на встроенной видеокарте это треть кадра. */
     shadows: boolean,
+    /** Телефон: меньше точек, проще размытие и тени. */
+    protected readonly light: boolean,
   ) {
+    // На телефоне вместо второго прохода — текстура поменьше.
+    this.farFocus = new FocusLayer(
+      FAR,
+      light ? 240 : 360,
+      light ? [1] : [1, 1.1],
+    );
+    this.nearFocus = new FocusLayer(
+      NEAR,
+      light ? 110 : 220,
+      light ? [1.3] : [1, 2.1],
+    );
     const dpr = window.devicePixelRatio || 1;
     this.renderer = new WebGLRenderer({
       canvas,
@@ -103,7 +117,7 @@ export abstract class StudioScene {
       antialias: dpr < 2,
       powerPreference: "high-performance",
     });
-    this.ratio = Math.min(dpr, 1.75);
+    this.ratio = Math.min(dpr, light ? 1.25 : 1.75);
     this.renderer.setPixelRatio(this.ratio);
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = ACESFilmicToneMapping;
@@ -128,12 +142,22 @@ export abstract class StudioScene {
     // Пауза: в dev React сразу размонтирует первый экземпляр — зря не строим.
     await new Promise((resolve) => setTimeout(resolve));
     if (this.disposed) return;
+    const light = await loadStudioLight();
+    if (this.disposed) {
+      light?.dispose();
+      return;
+    }
+    if (light) {
+      this.scene.environment = light;
+      this.disposables.push(light);
+    }
     this.build();
     // Шейдеры компилируются в фоне: иначе первый кадр блокирует поток
     // на десятки мс прямо во время анимаций.
     this.camera.layers.enableAll();
     this.compiling = this.compile();
     await this.compiling;
+    this.loaded = true;
   }
 
   // У размытых планов своя версия шейдеров: без неё первый такой кадр
@@ -184,6 +208,9 @@ export abstract class StudioScene {
   }
 
   renderOnce() {
+    // Раньше срока рисовать нельзя: видеокарта бросит фоновую сборку шейдеров
+    // и соберёт их сразу, а страница на это время замрёт.
+    if (!this.loaded || this.disposed) return;
     this.update(0);
     this.draw();
   }
@@ -192,6 +219,7 @@ export abstract class StudioScene {
     if (this.running || !this.animated || this.disposed) return;
     this.running = true;
     this.lastTime = performance.now();
+    this.pace = { frames: -10, spent: 0 };
     this.frame = requestAnimationFrame(this.tick);
   }
 
@@ -223,10 +251,15 @@ export abstract class StudioScene {
   private tick = (now: number) => {
     if (!this.running) return;
     this.frame = requestAnimationFrame(this.tick);
+    // Телефон греется и сбавляет ход. Пока страницу не листают, хватает
+    // половины кадров: предметы лишь покачиваются.
+    const still = Math.abs(this.scrollTarget - this.scroll) < 0.0005;
+    this.skipped = this.light && still && !this.skipped;
+    if (this.skipped) return;
     // Ограничение шага: после возврата на вкладку сцена не «прыгает».
     const dt = Math.min(Math.max(0, now - this.lastTime) / 1000, 1 / 20);
     this.lastTime = now;
-    this.keepPace(dt);
+    if (!this.light || !still) this.keepPace(dt);
     this.update(dt);
     this.draw();
   };
@@ -263,11 +296,16 @@ export abstract class StudioScene {
   private keepPace(dt: number) {
     const { pace } = this;
     pace.frames += 1;
+    // Первые кадры после старта медленные всегда — по ним не судим.
+    if (pace.frames <= 0) return;
     pace.spent += dt;
-    if (pace.frames < 45) return;
+    if (pace.frames < 24) return;
     const average = pace.spent / pace.frames;
     this.pace = { frames: 0, spent: 0 };
-    if (average < 1 / 54 || this.ratio <= 0.75) return;
+    this.late = average < 1 / 54 ? 0 : this.late + 1;
+    // Один медленный замер — это загрузка страницы, а не слабая видеокарта.
+    if (this.late < 2 || this.ratio <= 0.75) return;
+    this.late = 0;
     this.ratio = Math.max(0.75, this.ratio * 0.85);
     this.renderer.setPixelRatio(this.ratio);
   }
@@ -276,7 +314,7 @@ export abstract class StudioScene {
   private addLight() {
     const { shadow } = this.key;
     this.key.position.copy(KEY_POSITION);
-    shadow.mapSize.setScalar(1024);
+    shadow.mapSize.setScalar(this.light ? 512 : 1024);
     shadow.radius = 4;
     shadow.bias = -0.0004;
     // Меньше — и по округлому боку зерна идёт полосатая рябь.
@@ -297,36 +335,12 @@ export abstract class StudioScene {
     for (const light of [this.key, rim, ambient]) light.layers.enableAll();
     this.scene.add(this.key, this.key.target, rim, ambient);
 
-    // Отражения — тёмная комната с одной длинной лампой, а не белый павильон:
-    // блик на зерне узкий и направленный.
-    const room = new Scene();
-    const box = new BoxGeometry();
-    const lamp = new MeshBasicMaterial({
-      color: new Color(0xffd9a8).multiplyScalar(14),
-    });
-    const strip = new Mesh(box, lamp);
-    strip.position.set(5, 4, 2);
-    strip.scale.set(0.4, 0.4, 7);
-    const glow = new MeshBasicMaterial({
-      color: new Color(0x795035).multiplyScalar(0.5),
-    });
-    const back = new Mesh(box, glow);
-    back.position.set(-7, 1, -3);
-    back.scale.set(0.3, 5, 5);
-    room.add(strip, back);
-    const pmrem = new PMREMGenerator(this.renderer);
-    const environment = pmrem.fromScene(room, 0.03);
-    this.scene.environment = environment.texture;
     this.scene.environmentIntensity = 0.55;
-    pmrem.dispose();
-    box.dispose();
-    lamp.dispose();
-    glow.dispose();
 
     // Стена сама не видна, видна только тень на ней — и на буквах.
     this.wall.position.z = WALL_Z;
     this.wall.receiveShadow = true;
     this.scene.add(this.wall);
-    this.disposables.push(environment, this.wall.geometry, this.shadow);
+    this.disposables.push(this.wall.geometry, this.shadow);
   }
 }

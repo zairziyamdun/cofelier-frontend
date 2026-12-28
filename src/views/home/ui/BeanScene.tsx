@@ -23,8 +23,8 @@ export default function BeanScene({ onReady }: { onReady?: () => void }) {
     const wrap = wrapRef.current;
     if (!wrap) return;
     return mountScene(wrap, {
-      create: (canvas, { fogColor, animated, layout }) =>
-        new BeanField(canvas, fogColor, animated, layout),
+      create: (canvas, { fogColor, animated, layout, light }) =>
+        new BeanField(canvas, fogColor, animated, layout, light),
       range: heroPassage(wrap),
       empty: 1,
       // К концу прохода остатки зёрен тают и не заслоняют напитки.

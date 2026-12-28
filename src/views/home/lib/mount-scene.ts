@@ -9,7 +9,12 @@ type NetworkInformation = { saveData?: boolean };
 type SceneOptions = {
   create: (
     canvas: HTMLCanvasElement,
-    look: { fogColor: string; animated: boolean; layout: Layout },
+    look: {
+      fogColor: string;
+      animated: boolean;
+      layout: Layout;
+      light: boolean;
+    },
   ) => StudioScene;
   /** Отрезок прокрутки, который ведёт сцену. */
   range: ScrollTrigger.StaticVars;
@@ -65,6 +70,8 @@ export function mountScene(
       fogColor: getComputedStyle(wrap).getPropertyValue("--night").trim(),
       animated,
       layout: side ? "side" : "center",
+      // Палец вместо мыши — телефон или планшет: видеокарта там слабее.
+      light: window.matchMedia("(pointer: coarse)").matches,
     });
   } catch {
     canvas.remove();

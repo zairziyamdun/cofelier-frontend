@@ -154,12 +154,15 @@ body:has([data-hero]) [data-site-header] {
 
 /* Первые три сцены лежат стопкой и прилипают к экрану. Длины — в сотых
    высоты экрана: --passage — проход сквозь зерно, --exit — пока напитки
-   уходят под сыплющимся зерном, --workshop — «Мастерская», --cup — спуск к
-   чашке (ровно экран) и пока она наполняется. Включает
+   уходят под сыплющимся зерном, --tall — на сколько напитки выше экрана
+   (меряет home-motion), --workshop — «Мастерская», --cup — спуск к чашке
+   (сто) и пока она наполняется. Включает
    lib/home-motion; без него или при reduced motion это обычные секции. */
 [data-world="stacked"] {
   --passage: 75;
   --exit: 45;
+  --tall: 0;
+  --spill: 0;
   --workshop: 270;
   --cup: 160;
 
@@ -170,9 +173,9 @@ body:has([data-hero]) [data-site-header] {
     --cup: 175;
   }
 
-  /* Напитки не влезли в экран: их долистывают, а не держат на месте. */
-  &[data-tall-drinks] {
-    --exit: 0;
+  /* На телефоне чашка приходит полной: ждать, пока нальётся, не нужно. */
+  @media (pointer: coarse) {
+    --cup: 130;
   }
 
   [data-passage] {
@@ -195,7 +198,7 @@ body:has([data-hero]) [data-site-header] {
     /* Прилипшему кадру нужен запас прокрутки внутри секции. */
     > [data-popular]::after {
       display: block;
-      height: calc((var(--passage) + var(--exit)) * 1svh);
+      height: calc((var(--passage) + var(--tall) + var(--exit)) * 1svh);
       content: "";
     }
   }
@@ -213,7 +216,17 @@ body:has([data-hero]) [data-site-header] {
 
   [data-workshop] {
     z-index: 10;
-    margin-top: calc((100 + var(--exit)) * -1svh);
+    display: grid;
+    align-items: start;
+    min-height: calc((100 + var(--workshop) + var(--cup)) * 1svh);
+    margin-top: calc((100 + var(--tall) + var(--exit)) * -1svh);
+    /* Заказ выше экрана: его низ едет вместе с чашкой, а не поверх неё. */
+    margin-bottom: calc(var(--spill) * 1px);
+
+    > * {
+      grid-area: 1 / 1;
+      min-width: 0;
+    }
   }
 
   [data-workshop-stage] {
@@ -223,17 +236,18 @@ body:has([data-hero]) [data-site-header] {
     overflow: clip;
   }
 
-  /* «Ваша чашка» въезжает снизу на тот же кадр и стоит, пока льётся кофе. */
+  /* «Ваша чашка» ждёт в том же кадре: текст проступает, когда к чашке
+     спустилась камера. Ехать вместе с прокруткой ему нельзя — 3D на
+     телефоне отстаёт от неё, и чашка прыгала бы. */
   [data-order] {
     position: sticky;
     top: 0;
-    margin-top: calc(var(--workshop) * 1svh);
+    align-items: flex-start;
+    height: 100svh;
   }
 
-  [data-workshop]::after {
-    display: block;
-    height: calc((var(--cup) - 100) * 1svh);
-    content: "";
+  [data-workshop]:not([data-order-here]) [data-order] {
+    pointer-events: none;
   }
 
   [data-beat] {
@@ -299,10 +313,21 @@ body:has([data-studio]) {
 /* Низ сцены тает: струя помола уходит в темноту, а не режется краем. */
 @utility workshop-fade {
   mask-image: linear-gradient(to bottom, black 84%, transparent);
+
+  /* Маска поверх 3D стоит телефону лишнего прохода на каждый кадр, а низ
+     прилипшего кадра и так совпадает с краем экрана. */
+  @media (pointer: coarse) {
+    mask-image: none;
+  }
 }
 
 /* Плёночное зерно поверх фона-студии — атмосфера без картинок. */
 @utility grain {
+  /* На телефоне точки экрана мельче зерна, а смешивание слоёв дорогое. */
+  @media (pointer: coarse) {
+    display: none;
+  }
+
   opacity: 0.08;
   mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");

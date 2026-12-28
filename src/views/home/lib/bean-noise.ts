@@ -21,12 +21,20 @@ function bake() {
   const pixels = new Uint8Array(SIZE ** 3 * 4);
   const slope = (value: number) => ((value / SLOPE) * 0.5 + 0.5) * 255;
   let offset = 0;
+  // Без массивов внутри: точек 262 тысячи, и телефон на них замирал бы.
+  const smooth = (f: number) => f * f * (3 - 2 * f);
   for (let k = 0; k < SIZE; k += 1)
     for (let j = 0; j < SIZE; j += 1)
       for (let i = 0; i < SIZE; i += 1) {
-        const [x, y, z] = [i, j, k].map((step) => Math.floor(step / DETAIL));
-        const [fx, fy, fz] = [i, j, k].map((step) => (step % DETAIL) / DETAIL);
-        const [ux, uy, uz] = [fx, fy, fz].map((f) => f * f * (3 - 2 * f));
+        const x = Math.floor(i / DETAIL);
+        const y = Math.floor(j / DETAIL);
+        const z = Math.floor(k / DETAIL);
+        const fx = (i % DETAIL) / DETAIL;
+        const fy = (j % DETAIL) / DETAIL;
+        const fz = (k % DETAIL) / DETAIL;
+        const ux = smooth(fx);
+        const uy = smooth(fy);
+        const uz = smooth(fz);
         const a = at(x, y, z);
         const b = at(x + 1, y, z);
         const c = at(x, y + 1, z);

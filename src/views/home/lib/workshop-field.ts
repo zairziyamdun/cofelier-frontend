@@ -41,7 +41,8 @@ const during = (range: readonly [number, number], q: number) =>
  * «Мастерская»: сырое зерно сыплется сквозь луч, одно остаётся, темнеет в
  * обжарке и рассыпается в помол. Потом камера спускается за струёй, и та
  * наполняет чашку. Всё ведёт прокрутка (lib/story-moment); само по себе
- * движется только лёгкое покачивание, крошка, струя и пар.
+ * движется только лёгкое покачивание, крошка, струя и пар. На телефоне без
+ * воронки и струи: помол тает, а чашка ждёт уже полной.
  */
 export class WorkshopField extends StudioScene {
   private readonly bean = new Group();
@@ -52,7 +53,7 @@ export class WorkshopField extends StudioScene {
   private readonly rains: Rain[] = [];
   private readonly shot: (typeof WORKSHOP_SHOTS)[Layout];
   private readonly cup: ReturnType<typeof createCup>;
-  private readonly dripper: ReturnType<typeof createDripper>;
+  private readonly dripper?: ReturnType<typeof createDripper>;
   private grounds?: ReturnType<typeof createGrounds>;
   private whole?: Mesh;
   private caster?: Mesh;
@@ -62,12 +63,13 @@ export class WorkshopField extends StudioScene {
     fogColor: string,
     animated: boolean,
     layout: Layout,
+    light: boolean,
   ) {
-    super(canvas, fogColor, animated, true);
+    super(canvas, fogColor, animated, true, light);
     this.shot = WORKSHOP_SHOTS[layout];
     this.hasFar = false;
     this.cup = createCup(this.noise);
-    this.dripper = createDripper(this.noise);
+    if (!light) this.dripper = createDripper(this.noise);
   }
 
   protected build() {
@@ -76,7 +78,9 @@ export class WorkshopField extends StudioScene {
 
     const material = createBeanMaterial(this.noise, { roast, grind });
     const small = createBeanMaterial(this.noise, { roast });
-    const fine = createBeanGeometry(130, 160);
+    const fine = this.light
+      ? createBeanGeometry(90, 110)
+      : createBeanGeometry(130, 160);
     const rough = createBeanGeometry(30, 36);
     this.disposables.push(material, small, fine, rough);
 
@@ -126,6 +130,7 @@ export class WorkshopField extends StudioScene {
     this.grounds = createGrounds({
       source: rough.getAttribute("position").array,
       count: shot.grains,
+      light: this.light,
       random,
       grind,
       noise: this.noise,
@@ -153,10 +158,12 @@ export class WorkshopField extends StudioScene {
     this.disposables.push(...disposables, floorShape, floorShadow);
 
     const { dripper } = this;
-    dripper.group.position.set(shot.cup.x, shot.dripper.y - this.screen, 0);
-    dripper.group.scale.setScalar(shot.dripper.scale);
-    this.scene.add(dripper.group);
-    this.disposables.push(...dripper.disposables);
+    if (dripper) {
+      dripper.group.position.set(shot.cup.x, shot.dripper.y - this.screen, 0);
+      dripper.group.scale.setScalar(shot.dripper.scale);
+      this.scene.add(dripper.group);
+      this.disposables.push(...dripper.disposables);
+    }
 
     // Жар снизу: в обжарке зерно подсвечено, как над барабаном.
     this.ember.position.set(shot.bean[0] - 0.6, shot.bean[1] - 2.2, 1.6);
@@ -201,7 +208,7 @@ export class WorkshopField extends StudioScene {
     if (this.grounds) {
       const { mesh, uniforms } = this.grounds;
       this.bean.updateMatrixWorld();
-      const drain = during(CUP.drain, q);
+      const drain = during(this.light ? CUP.melt : CUP.drain, q);
       mesh.visible = grind > 0 && drain < 1;
       uniforms.uDrain.value = drain;
       uniforms.uTime.value = time;
@@ -211,10 +218,11 @@ export class WorkshopField extends StudioScene {
 
     this.pour(inverseLerp(...WORKSHOP.rain, q));
 
-    // Спуск вровень со страницей, а у чашки камера чуть приподнимается,
-    // чтобы было видно, как прибывает кофе.
-    const down = clamp(q - 1, 0, 1) * this.screen;
-    const tilt = smoothstep(q, 1.25, 2.1);
+    // Спуск мягко начинается и мягко заканчивается, а к его концу камера чуть
+    // приподнимается, чтобы было видно, как прибывает кофе. Всё встаёт на
+    // место разом: иначе чашка доезжала бы рывком.
+    const down = MathUtils.smootherstep(q, 1, 2) * this.screen;
+    const tilt = MathUtils.smootherstep(q, 1.15, 2);
     const pitch = tilt * degToRad(21);
     // Камера встаёт против чашки, а кадр сдвигаем объективом: сбоку струя
     // под наклоном камеры косила бы.
@@ -238,17 +246,19 @@ export class WorkshopField extends StudioScene {
     const { lower } = shot.cup;
     const sink = lower * clamp((812 - this.height) / 244, 0, 1);
     this.cup.group.position.set(shot.cup.x, shot.cup.y - sink - this.screen, 0);
-    this.dripper.group.visible = q > 0.98;
-    if (q > 1)
-      this.cup.update({
-        top:
-          (this.dripper.group.position.y - this.cup.group.position.y) /
-          shot.cup.scale,
-        fill: during(CUP.fill, q),
-        reach: during(CUP.reach, q),
-        flow: 1 - smoothstep(q, ...CUP.stop),
-        time,
-      });
+    if (this.dripper) this.dripper.group.visible = q > 0.98;
+    if (q > 1) this.cup.update({ ...this.pouring(q), time });
+  }
+
+  private pouring(q: number) {
+    if (!this.dripper) return { top: 0, fill: 1, reach: 0, flow: 0 };
+    const from = this.dripper.group.position.y - this.cup.group.position.y;
+    return {
+      top: from / this.shot.cup.scale,
+      fill: during(CUP.fill, q),
+      reach: during(CUP.reach, q),
+      flow: 1 - smoothstep(q, ...CUP.stop),
+    };
   }
 
   // Помол падает из-под воронки жерновов ровно в фильтр (см. millAt).

@@ -46,8 +46,9 @@ export class BeanField extends StudioScene {
     fogColor: string,
     animated: boolean,
     layout: Layout,
+    light: boolean,
   ) {
-    super(canvas, fogColor, animated, false);
+    super(canvas, fogColor, animated, false, light);
     this.shot = SHOTS[layout];
     this.appear = animated ? 0 : 1;
   }
@@ -55,8 +56,12 @@ export class BeanField extends StudioScene {
   protected build() {
     const material = createBeanMaterial(this.noise);
     const splitting = createBeanMaterial(this.noise, { split: this.split });
-    const fine = createBeanGeometry(180, 210);
-    const rough = createBeanGeometry(36, 44);
+    const fine = this.light
+      ? createBeanGeometry(110, 130)
+      : createBeanGeometry(180, 210);
+    const rough = this.light
+      ? createBeanGeometry(24, 30)
+      : createBeanGeometry(36, 44);
     this.disposables.push(material, splitting, fine, rough);
 
     const hero = new Mesh(fine, splitting);
